@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aavesh AI &mdash; Indian Stock Intelligence Dashboard</title>
+
+<!-- Bootstrap 5 -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<!-- SheetJS for Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+/* ==========================================================================
+   AAVESH AI — DESIGN TOKENS
+   Palette: deep terminal-navy base with an emerald (growth) / crimson (risk)
+   signal pair, and a warm gold reserved only for the AI Rating signature.
+   Display face: Sora (angular, technical). Body: Inter. Data: JetBrains Mono.
+   ========================================================================== */
+:root{
+  --bg:#0A0E1A;
+  --bg-2:#0E1424;
+  --card:#131A2C;
+  --card-2:#1A2338;
+  --border:#232C45;
+  --text:#E9ECF6;
+  --text-muted:#8A93AD;
+  --text-faint:#5C6480;
+  --green:#22C55E;
+  --green-soft:rgba(34,197,94,.14);
+  --red:#EF4444;
+  --red-soft:rgba(239,68,68,.14);
+  --amber:#F5B942;
+  --amber-soft:rgba(245,185,66,.14);
+  --gold:#D4A72C;
+  --blue:#4C8DFF;
+  --purple:#8B6BF2;
+  --font-display:'Sora',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --radius:14px;
+  --shadow:0 8px 24px rgba(0,0,0,.35);
+}
+html[data-theme="light"]{
+  --bg:#F3F5FA;
+  --bg-2:#FFFFFF;
+  --card:#FFFFFF;
+  --card-2:#F7F9FD;
+  --border:#E2E7F1;
+  --text:#111528;
+  --text-muted:#5B6478;
+  --text-faint:#8890A4;
+  --green-soft:rgba(22,163,74,.10);
+  --red-soft:rgba(220,38,38,.10);
+  --amber-soft:rgba(217,164,6,.12);
+  --shadow:0 8px 24px rgba(20,30,60,.08);
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:14.5px;
+  -webkit-font-smoothing:antialiased;
+  transition:background .25s ease, color .25s ease;
+}
+h1,h2,h3,h4,h5,.font-display{font-family:var(--font-display);}
+.font-mono, .mono, .kpi-value, .data-num{font-family:var(--font-mono);}
+a{color:var(--blue); text-decoration:none;}
+::-webkit-scrollbar{width:9px; height:9px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border); border-radius:10px;}
+
+/* ---------- Layout shell ---------- */
+.app-shell{display:flex; min-height:100vh;}
+.sidebar{
+  width:250px; flex-shrink:0; background:var(--bg-2); border-right:1px solid var(--border);
+  position:fixed; top:0; left:0; bottom:0; z-index:1030; overflow-y:auto; transition:transform .25s ease;
+}
+.brand{
+  display:flex; align-items:center; gap:10px; padding:18px 20px; border-bottom:1px solid var(--border);
+}
+.brand-mark{
+  width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,var(--green),#0EA86C); font-family:var(--font-display); font-weight:800; color:#06210F; font-size:16px;
+}
+.brand-text{font-family:var(--font-display); font-weight:700; font-size:16.5px; line-height:1.1;}
+.brand-text small{display:block; font-family:var(--font-body); font-weight:500; font-size:10.5px; color:var(--text-muted); letter-spacing:.06em;}
+
+.nav-group-label{
+  font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-faint);
+  padding:16px 20px 6px;
+}
+.side-link{
+  display:flex; align-items:center; gap:11px; padding:9px 20px; color:var(--text-muted); font-size:13.5px; font-weight:500;
+  cursor:pointer; border-left:3px solid transparent; transition:.15s;
+}
+.side-link i{font-size:15px; width:18px; text-align:center;}
+.side-link:hover{color:var(--text); background:var(--card-2);}
+.side-link.active{color:var(--green); background:var(--green-soft); border-left-color:var(--green); font-weight:600;}
+
+.main-col{margin-left:250px; flex:1; min-width:0; display:flex; flex-direction:column;}
+
+/* ---------- Header ---------- */
+.topbar{
+  position:sticky; top:0; z-index:1020; background:var(--bg-2); border-bottom:1px solid var(--border);
+  padding:11px 22px; display:flex; align-items:center; gap:14px; backdrop-filter:blur(8px);
+}
+.sidebar-toggle{display:none;}
+.search-wrap{position:relative; flex:1; max-width:420px;}
+.search-wrap input{
+  background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:10px;
+  padding:8px 14px 8px 36px; width:100%; font-size:13.5px;
+}
+.search-wrap input:focus{outline:none; border-color:var(--green); box-shadow:0 0 0 3px var(--green-soft);}
+.search-wrap i.bi-search{position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-faint); font-size:14px;}
+.suggest-box{
+  position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--card); border:1px solid var(--border);
+  border-radius:10px; box-shadow:var(--shadow); max-height:280px; overflow-y:auto; z-index:1050; display:none;
+}
+.suggest-item{padding:9px 14px; cursor:pointer; display:flex; justify-content:space-between; font-size:13px;}
+.suggest-item:hover{background:var(--card-2);}
+.suggest-item .sym{font-weight:700; font-family:var(--font-mono);}
+.suggest-item .nm{color:var(--text-muted); font-size:11.5px;}
+
+.btn-ghost{
+  background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:9px; font-size:13px;
+  padding:7px 12px; display:inline-flex; align-items:center; gap:6px; font-weight:500;
+}
+.btn-ghost:hover{background:var(--card-2); color:var(--text); border-color:var(--text-faint);}
+.btn-brand{
+  background:linear-gradient(135deg,var(--green),#0EA86C); border:none; color:#06210F; font-weight:700; border-radius:9px;
+  padding:8px 16px; font-size:13.5px;
+}
+.btn-brand:hover{filter:brightness(1.07); color:#06210F;}
+.theme-toggle{
+  width:38px; height:38px; border-radius:9px; background:var(--card); border:1px solid var(--border); color:var(--text);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.ticker-time{font-size:11px; color:var(--text-faint); font-family:var(--font-mono); white-space:nowrap;}
+
+/* ---------- Page container ---------- */
+.page-wrap{padding:22px; max-width:1500px; width:100%; margin:0 auto;}
+.page-section{display:none;}
+.page-section.active{display:block; animation:fadein .3s ease;}
+@keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+.page-title{font-family:var(--font-display); font-weight:700; font-size:22px; margin-bottom:2px;}
+.page-sub{color:var(--text-muted); font-size:13px; margin-bottom:18px;}
+
+.card-panel{
+  background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px;
+  box-shadow:var(--shadow);
+}
+.panel-head{display:flex; align-items:center; justify-content:between; gap:10px; margin-bottom:14px;}
+.panel-head h5{font-family:var(--font-display); font-size:14.5px; font-weight:700; margin:0; display:flex; align-items:center; gap:8px;}
+.panel-head .score-pill{margin-left:auto;}
+
+.score-pill{
+  font-family:var(--font-mono); font-weight:700; font-size:13px; padding:4px 12px; border-radius:20px;
+  border:1px solid var(--border);
+}
+.score-green{color:var(--green); background:var(--green-soft); border-color:transparent;}
+.score-amber{color:var(--amber); background:var(--amber-soft); border-color:transparent;}
+.score-red{color:var(--red); background:var(--red-soft); border-color:transparent;}
+
+/* KPI cards */
+.kpi-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:12px;}
+.kpi-card{
+  background:var(--card); border:1px solid var(--border); border-radius:12px; padding:13px 15px; position:relative; overflow:hidden;
+}
+.kpi-label{font-size:10.8px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); margin-bottom:6px;}
+.kpi-value{font-size:19px; font-weight:700;}
+.kpi-delta{font-size:11.5px; font-weight:600; margin-top:4px;}
+
+/* Metric rows (fundamental/technical/institutional tables) */
+.metric-row{
+  display:flex; align-items:center; justify-content:space-between; padding:10px 4px; border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+.metric-row:last-child{border-bottom:none;}
+.metric-name{color:var(--text-muted);}
+.metric-val{font-family:var(--font-mono); font-weight:600;}
+.tag-dot{width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:8px;}
+.dot-green{background:var(--green);} .dot-amber{background:var(--amber);} .dot-red{background:var(--red);}
+
+.check-row{display:flex; align-items:center; gap:9px; padding:8px 4px; font-size:13px;}
+.check-row i{font-size:15px;}
+.check-yes i{color:var(--green);}
+.check-no i{color:var(--text-faint);}
+
+/* Gauge */
+.gauge-wrap{display:flex; flex-direction:column; align-items:center; padding:10px 0 0;}
+.rating-badge{
+  font-family:var(--font-display); font-weight:800; font-size:20px; letter-spacing:.03em; margin-top:6px; padding:6px 22px;
+  border-radius:30px;
+}
+.badge-strongbuy{background:var(--green-soft); color:var(--green);}
+.badge-buydips{background:rgba(76,141,255,.14); color:var(--blue);}
+.badge-watchlist{background:var(--amber-soft); color:var(--amber);}
+.badge-avoid{background:var(--red-soft); color:var(--red);}
+
+/* Table */
+.table-clean{width:100%; border-collapse:collapse; font-size:13px;}
+.table-clean thead th{
+  text-align:left; color:var(--text-faint); font-weight:600; font-size:10.8px; text-transform:uppercase; letter-spacing:.05em;
+  padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap;
+}
+.table-clean tbody td{padding:9px 10px; border-bottom:1px solid var(--border); white-space:nowrap; font-family:var(--font-mono);}
+.table-clean tbody td.txt{font-family:var(--font-body);}
+.table-clean tbody tr:hover{background:var(--card-2);}
+.table-scroll{overflow-x:auto;}
+
+.up{color:var(--green);} .down{color:var(--red);} .flat{color:var(--text-muted);}
+
+/* Chart card */
+.chart-box{position:relative; height:270px;}
+.chart-box.tall{height:320px;}
+
+/* Screener filters */
+.filter-field label{font-size:11px; color:var(--text-muted); margin-bottom:4px; display:block;}
+.filter-field .form-control, .filter-field .form-select{
+  background:var(--card-2); border:1px solid var(--border); color:var(--text); font-size:12.5px; border-radius:8px;
+}
+.filter-field .form-check-label{font-size:12px; color:var(--text-muted);}
+
+/* Watchlist */
+.wl-star{cursor:pointer; color:var(--text-faint); font-size:17px;}
+.wl-star.active{color:var(--gold);}
+
+/* Support/Resistance bars */
+.sr-item{display:flex; align-items:center; gap:12px; padding:8px 0;}
+.sr-bar{flex:1; height:8px; border-radius:6px; background:var(--card-2); position:relative; overflow:hidden;}
+.sr-bar span{position:absolute; top:0; bottom:0; left:0; border-radius:6px;}
+
+/* Loading skeleton */
+.skeleton{background:linear-gradient(90deg,var(--card-2) 25%,var(--border) 37%,var(--card-2) 63%); background-size:400% 100%; animation:shimmer 1.4s ease infinite; border-radius:8px;}
+@keyframes shimmer{0%{background-position:100% 0;} 100%{background-position:0 0;}}
+
+.empty-state{text-align:center; padding:70px 20px; color:var(--text-muted);}
+.empty-state i{font-size:44px; color:var(--text-faint); margin-bottom:14px; display:block;}
+
+/* Recommendation cards */
+.reco-card{border-radius:12px; padding:16px; border:1px solid var(--border); background:var(--card-2); height:100%;}
+.reco-card h6{font-family:var(--font-display); font-size:13px; font-weight:700; display:flex; align-items:center; gap:7px; margin-bottom:10px;}
+.reco-card ul{margin:0; padding-left:18px; font-size:12.8px; color:var(--text-muted);}
+.reco-card ul li{margin-bottom:6px;}
+
+/* API config */
+.api-row{display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--border);}
+.api-row:last-child{border-bottom:none;}
+.api-logo{width:38px; height:38px; border-radius:9px; background:var(--card-2); display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0;}
+.api-status{font-size:11px; font-weight:600; padding:2px 9px; border-radius:20px;}
+
+/* Modal-ish compare table sticky first col */
+.compare-table td:first-child, .compare-table th:first-child{position:sticky; left:0; background:var(--card); z-index:2;}
+
+@media(max-width:991px){
+  .sidebar{transform:translateX(-100%);}
+  .sidebar.open{transform:translateX(0);}
+  .main-col{margin-left:0;}
+  .sidebar-toggle{display:flex;}
+}
+@media print{
+  .sidebar, .topbar, .no-print{display:none !important;}
+  .main-col{margin-left:0 !important;}
+  body{background:#fff; color:#000;}
+  .card-panel{box-shadow:none; border:1px solid #ccc;}
+}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div class="brand-text">Aavesh AI<small>STOCK INTELLIGENCE</small></div>
+    </div>
+
+    <div class="nav-group-label">Analyze</div>
+    <div class="side-link active" data-page="overview"><i class="bi bi-speedometer2"></i>Overview</div>
+    <div class="side-link" data-page="fundamental"><i class="bi bi-bar-chart-line"></i>Fundamental</div>
+    <div class="side-link" data-page="institutional"><i class="bi bi-bank"></i>Institutional</div>
+    <div class="side-link" data-page="technical"><i class="bi bi-graph-up-arrow"></i>Technical</div>
+    <div class="side-link" data-page="support"><i class="bi bi-align-center"></i>Support &amp; Resistance</div>
+    <div class="side-link" data-page="valuation"><i class="bi bi-tags"></i>Valuation</div>
+    <div class="side-link" data-page="growth"><i class="bi bi-rocket-takeoff"></i>Growth</div>
+    <div class="side-link" data-page="risk"><i class="bi bi-shield-exclamation"></i>Risk / Reward</div>
+    <div class="side-link" data-page="rating"><i class="bi bi-stars"></i>AI Rating Engine</div>
+    <div class="side-link" data-page="recommendation"><i class="bi bi-lightbulb"></i>AI Recommendation</div>
+    <div class="side-link" data-page="charts"><i class="bi bi-pie-chart"></i>Charts</div>
+
+    <div class="nav-group-label">Explore</div>
+    <div class="side-link" data-page="screener"><i class="bi bi-funnel"></i>Screener</div>
+    <div class="side-link" data-page="compare"><i class="bi bi-arrow-left-right"></i>Compare Stocks</div>
+    <div class="side-link" data-page="watchlist"><i class="bi bi-star"></i>Watchlist</div>
+    <div class="side-link" data-page="opportunities"><i class="bi bi-trophy"></i>Top Opportunities</div>
+
+    <div class="nav-group-label">Settings</div>
+    <div class="side-link" data-page="apiconfig"><i class="bi bi-key"></i>API Configuration</div>
+
+    <div style="padding:16px 20px; font-size:10.5px; color:var(--text-faint); line-height:1.5;">
+      Demo dataset &mdash; all figures are illustrative placeholders until live API keys are configured.
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main-col">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <button class="btn-ghost sidebar-toggle" id="sidebarToggle"><i class="bi bi-list"></i></button>
+
+      <div class="search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" id="searchInput" placeholder="Search NSE / BSE symbol (e.g. RELIANCE, TCS, HDFCBANK)" autocomplete="off">
+        <div class="suggest-box" id="suggestBox"></div>
+      </div>
+      <button class="btn-brand" id="analyzeBtn"><i class="bi bi-cpu"></i> Analyze</button>
+
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <span class="ticker-time d-none d-lg-inline" id="lastUpdated">Not analyzed yet</span>
+        <button class="btn-ghost" id="refreshBtn" title="Refresh Data"><i class="bi bi-arrow-clockwise"></i></button>
+        <button class="btn-ghost d-none d-md-inline-flex" id="printBtn" title="Print Report"><i class="bi bi-printer"></i></button>
+        <button class="btn-ghost d-none d-md-inline-flex" id="pdfBtn" title="Export PDF Report"><i class="bi bi-file-earmark-pdf"></i></button>
+        <button class="btn-ghost d-none d-md-inline-flex" id="excelBtn" title="Download Excel Report"><i class="bi bi-file-earmark-excel"></i></button>
+        <button class="theme-toggle" id="themeToggle"><i class="bi bi-sun"></i></button>
+      </div>
+    </div>
+
+    <div class="page-wrap" id="reportRoot">
+
+      <!-- ============ OVERVIEW ============ -->
+      <section class="page-section active" data-page="overview">
+        <div id="overviewEmpty" class="empty-state">
+          <i class="bi bi-graph-up"></i>
+          <h5 class="font-display">Search a stock to begin</h5>
+          <p>Try <b>RELIANCE</b>, <b>TCS</b>, <b>HDFCBANK</b>, <b>BEL</b>, <b>HAL</b> or <b>IRFC</b>, then click Analyze.</p>
+        </div>
+
+        <div id="overviewContent" style="display:none;">
+          <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="page-title mb-0" id="ovCompanyName">&mdash;</h2>
+                <i class="bi bi-star wl-star" id="ovStar" title="Add to Watchlist"></i>
+              </div>
+              <div class="page-sub" id="ovMeta">&mdash;</div>
+            </div>
+            <div class="text-end">
+              <div class="kpi-value" style="font-size:26px;" id="ovPrice">&mdash;</div>
+              <div class="kpi-delta" id="ovChange">&mdash;</div>
+            </div>
+          </div>
+
+          <div class="kpi-grid mb-4" id="ovKpiGrid"></div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-lg-4">
+              <div class="card-panel h-100">
+                <div class="panel-head"><h5><i class="bi bi-stars text-warning"></i> AI Score Snapshot</h5></div>
+                <div id="ovScoreMini"></div>
+              </div>
+            </div>
+            <div class="col-lg-8">
+              <div class="card-panel h-100">
+                <div class="panel-head"><h5><i class="bi bi-graph-up"></i> Price Trend (90 Days)</h5></div>
+                <div class="chart-box"><canvas id="ovPriceChart"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FUNDAMENTAL ============ -->
+      <section class="page-section" data-page="fundamental">
+        <div class="page-title">Fundamental Analysis</div>
+        <div class="page-sub">Growth, profitability and balance-sheet strength checks.</div>
+        <div id="fundamentalRoot"></div>
+      </section>
+
+      <!-- ============ INSTITUTIONAL ============ -->
+      <section class="page-section" data-page="institutional">
+        <div class="page-title">Institutional Analysis</div>
+        <div class="page-sub">FII / DII / Mutual Fund / Insurance shareholding movement.</div>
+        <div id="institutionalRoot"></div>
+      </section>
+
+      <!-- ============ TECHNICAL ============ -->
+      <section class="page-section" data-page="technical">
+        <div class="page-title">Technical Analysis</div>
+        <div class="page-sub">Moving averages, momentum and volume signals.</div>
+        <div id="technicalRoot"></div>
+      </section>
+
+      <!-- ============ SUPPORT/RESISTANCE ============ -->
+      <section class="page-section" data-page="support">
+        <div class="page-title">Support &amp; Resistance</div>
+        <div class="page-sub">Classic pivot-point levels computed from the latest session.</div>
+        <div id="supportRoot"></div>
+      </section>
+
+      <!-- ============ VALUATION ============ -->
+      <section class="page-section" data-page="valuation">
+        <div class="page-title">Valuation Analysis</div>
+        <div class="page-sub">Relative valuation vs. industry benchmarks.</div>
+        <div id="valuationRoot"></div>
+      </section>
+
+      <!-- ============ GROWTH ============ -->
+      <section class="page-section" data-page="growth">
+        <div class="page-title">Growth Analysis</div>
+        <div class="page-sub">Forward-looking growth catalysts checklist.</div>
+        <div id="growthRoot"></div>
+      </section>
+
+      <!-- ============ RISK/REWARD ============ -->
+      <section class="page-section" data-page="risk">
+        <div class="page-title">Risk / Reward Analysis</div>
+        <div class="page-sub">Suggested trade structure based on pivot levels &mdash; not investment advice.</div>
+        <div id="riskRoot"></div>
+      </section>
+
+      <!-- ============ AI RATING ============ -->
+      <section class="page-section" data-page="rating">
+        <div class="page-title">AI Stock Rating Engine</div>
+        <div class="page-sub">Composite score across five weighted pillars.</div>
+        <div id="ratingRoot"></div>
+      </section>
+
+      <!-- ============ AI RECOMMENDATION ============ -->
+      <section class="page-section" data-page="recommendation">
+        <div class="page-title">AI Recommendation</div>
+        <div class="page-sub">Auto-generated SWOT-style read-out and outlook.</div>
+        <div id="recommendationRoot"></div>
+      </section>
+
+      <!-- ============ CHARTS ============ -->
+      <section class="page-section" data-page="charts">
+        <div class="page-title">Charts</div>
+        <div class="page-sub">Full technical &amp; fundamental chart pack.</div>
+        <div id="chartsRoot"></div>
+      </section>
+
+      <!-- ============ SCREENER ============ -->
+      <section class="page-section" data-page="screener">
+        <div class="page-title">Advanced Stock Screener</div>
+        <div class="page-sub">Filter the coverage universe by fundamental, institutional and technical criteria.</div>
+        <div class="card-panel mb-3">
+          <div class="row g-3" id="screenerFilters"></div>
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn-brand" id="screenerRunBtn"><i class="bi bi-funnel"></i> Apply Filters</button>
+            <button class="btn-ghost" id="screenerResetBtn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+          </div>
+        </div>
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-table"></i> Matching Stocks</h5><span class="score-pill score-green ms-auto" id="screenerCount">0 results</span></div>
+          <div class="table-scroll"><table class="table-clean" id="screenerTable"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ COMPARE ============ -->
+      <section class="page-section" data-page="compare">
+        <div class="page-title">Compare Multiple Stocks</div>
+        <div class="page-sub">Pick up to 4 symbols for a side-by-side comparison.</div>
+        <div class="card-panel mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-auto"><label class="filter-field"><span>Add symbol</span></label>
+              <select class="form-select form-select-sm" id="compareSelect" style="min-width:220px;"></select>
+            </div>
+            <div class="col-auto"><button class="btn-brand" id="compareAddBtn">Add to Compare</button></div>
+            <div class="col-auto"><button class="btn-ghost" id="compareClearBtn">Clear All</button></div>
+          </div>
+        </div>
+        <div class="card-panel">
+          <div class="table-scroll"><table class="table-clean compare-table" id="compareTable"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ WATCHLIST ============ -->
+      <section class="page-section" data-page="watchlist">
+        <div class="page-title">Favorites Watchlist</div>
+        <div class="page-sub">Saved to this browser. Price alerts are a placeholder pending live data.</div>
+        <div class="card-panel">
+          <div class="table-scroll"><table class="table-clean" id="watchlistTable"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ TOP OPPORTUNITIES ============ -->
+      <section class="page-section" data-page="opportunities">
+        <div class="page-title">Top Opportunities Panel</div>
+        <div class="page-sub">Ranked from the current coverage universe (demo dataset).</div>
+        <div class="row g-3" id="opportunitiesRoot"></div>
+      </section>
+
+      <!-- ============ API CONFIG ============ -->
+      <section class="page-section" data-page="apiconfig">
+        <div class="page-title">API Configuration</div>
+        <div class="page-sub">Paste your keys to enable live data. Stored only in this browser&rsquo;s local storage &mdash; never transmitted anywhere by this dashboard. Until a key is supplied, the dashboard runs on realistic demo data.</div>
+        <div class="card-panel">
+          <div id="apiConfigRoot"></div>
+          <button class="btn-brand mt-3" id="apiSaveBtn"><i class="bi bi-save"></i> Save Configuration</button>
+          <span class="ms-2 text-muted" id="apiSaveMsg" style="font-size:12px;"></span>
+        </div>
+      </section>
+
+    </div>
+
+    <div class="text-center py-4" style="color:var(--text-faint); font-size:11.5px;">
+      Aavesh AI Dashboard &middot; Demo data for evaluation purposes &middot; Not investment advice
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   AAVESH AI — INDIAN STOCK ANALYSIS DASHBOARD
+   Single-file build. Modular sections below:
+     1. Stock universe & seeded mock-data engine (swap for live API calls)
+     2. API configuration (placeholders for 6 data providers)
+     3. Scoring engine (fundamental / institutional / technical / valuation / growth)
+     4. Renderers per page
+     5. Screener / Compare / Watchlist / Top Opportunities
+     6. Charts (Chart.js)
+     7. Navigation, search, theme, exports
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------- *
+ * 1. STOCK UNIVERSE
+ * ---------------------------------------------------------------------- */
+const STOCK_UNIVERSE = [
+ {symbol:'RELIANCE', name:'Reliance Industries Ltd', sector:'Energy', industry:'Refineries', basePrice:2950, mcapCr:1995000, faceValue:10},
+ {symbol:'TCS', name:'Tata Consultancy Services Ltd', sector:'Information Technology', industry:'IT Services', basePrice:3850, mcapCr:1395000, faceValue:1},
+ {symbol:'HDFCBANK', name:'HDFC Bank Ltd', sector:'Financial Services', industry:'Private Bank', basePrice:1650, mcapCr:1255000, faceValue:1},
+ {symbol:'BEL', name:'Bharat Electronics Ltd', sector:'Industrials', industry:'Defence Electronics', basePrice:310, mcapCr:227000, faceValue:1},
+ {symbol:'HAL', name:'Hindustan Aeronautics Ltd', sector:'Industrials', industry:'Aerospace & Defence', basePrice:4600, mcapCr:307000, faceValue:10},
+ {symbol:'IRFC', name:'Indian Railway Finance Corp Ltd', sector:'Financial Services', industry:'NBFC', basePrice:155, mcapCr:202000, faceValue:10},
+ {symbol:'SBIN', name:'State Bank of India', sector:'Financial Services', industry:'PSU Bank', basePrice:830, mcapCr:740000, faceValue:1},
+ {symbol:'LT', name:'Larsen & Toubro Ltd', sector:'Industrials', industry:'Construction & Engineering', basePrice:3600, mcapCr:497000, faceValue:2},
+ {symbol:'TATAMOTORS', name:'Tata Motors Ltd', sector:'Automobile', industry:'Passenger & Commercial Vehicles', basePrice:950, mcapCr:315000, faceValue:2},
+ {symbol:'INFY', name:'Infosys Ltd', sector:'Information Technology', industry:'IT Services', basePrice:1850, mcapCr:768000, faceValue:5},
+ {symbol:'ICICIBANK', name:'ICICI Bank Ltd', sector:'Financial Services', industry:'Private Bank', basePrice:1250, mcapCr:880000, faceValue:2},
+ {symbol:'HINDUNILVR', name:'Hindustan Unilever Ltd', sector:'FMCG', industry:'Household Products', basePrice:2450, mcapCr:576000, faceValue:1},
+ {symbol:'ITC', name:'ITC Ltd', sector:'FMCG', industry:'Diversified FMCG', basePrice:460, mcapCr:574000, faceValue:1},
+ {symbol:'KOTAKBANK', name:'Kotak Mahindra Bank Ltd', sector:'Financial Services', industry:'Private Bank', basePrice:1780, mcapCr:354000, faceValue:5},
+ {symbol:'BAJFINANCE', name:'Bajaj Finance Ltd', sector:'Financial Services', industry:'NBFC', basePrice:7200, mcapCr:445000, faceValue:2},
+ {symbol:'MARUTI', name:'Maruti Suzuki India Ltd', sector:'Automobile', industry:'Passenger Vehicles', basePrice:12500, mcapCr:392000, faceValue:5},
+ {symbol:'ASIANPAINT', name:'Asian Paints Ltd', sector:'Consumer Durables', industry:'Paints', basePrice:2900, mcapCr:278000, faceValue:1},
+ {symbol:'WIPRO', name:'Wipro Ltd', sector:'Information Technology', industry:'IT Services', basePrice:300, mcapCr:157000, faceValue:2},
+ {symbol:'ADANIENT', name:'Adani Enterprises Ltd', sector:'Diversified', industry:'Conglomerate', basePrice:2900, mcapCr:330000, faceValue:1},
+ {symbol:'ONGC', name:'Oil & Natural Gas Corp Ltd', sector:'Energy', industry:'Oil Exploration', basePrice:260, mcapCr:327000, faceValue:5},
+ {symbol:'NTPC', name:'NTPC Ltd', sector:'Utilities', industry:'Power Generation', basePrice:370, mcapCr:359000, faceValue:10},
+ {symbol:'POWERGRID', name:'Power Grid Corp of India Ltd', sector:'Utilities', industry:'Power Transmission', basePrice:320, mcapCr:298000, faceValue:10},
+ {symbol:'SUNPHARMA', name:'Sun Pharmaceutical Industries Ltd', sector:'Healthcare', industry:'Pharmaceuticals', basePrice:1780, mcapCr:427000, faceValue:1},
+ {symbol:'TATASTEEL', name:'Tata Steel Ltd', sector:'Metals', industry:'Steel', basePrice:165, mcapCr:206000, faceValue:1},
+ {symbol:'JSWSTEEL', name:'JSW Steel Ltd', sector:'Metals', industry:'Steel', basePrice:980, mcapCr:239000, faceValue:1},
+ {symbol:'AXISBANK', name:'Axis Bank Ltd', sector:'Financial Services', industry:'Private Bank', basePrice:1150, mcapCr:355000, faceValue:2},
+ {symbol:'ULTRACEMCO', name:'UltraTech Cement Ltd', sector:'Cement', industry:'Cement', basePrice:11200, mcapCr:323000, faceValue:10},
+ {symbol:'TITAN', name:'Titan Company Ltd', sector:'Consumer Durables', industry:'Jewellery & Watches', basePrice:3400, mcapCr:302000, faceValue:1},
+ {symbol:'BHARTIARTL', name:'Bharti Airtel Ltd', sector:'Telecom', industry:'Telecom Services', basePrice:1650, mcapCr:990000, faceValue:5},
+ {symbol:'COALINDIA', name:'Coal India Ltd', sector:'Energy', industry:'Coal Mining', basePrice:410, mcapCr:252000, faceValue:10},
+];
+
+/* ---------------------------------------------------------------------- *
+ * 2. SEEDED PRNG + MOCK DATA ENGINE
+ *    Deterministic per symbol so repeat analysis is stable within a session.
+ *    Replace fetchLiveData() with real API calls once keys are configured.
+ * ---------------------------------------------------------------------- */
+function seededRng(seedStr){
+  let h = 1779033703 ^ seedStr.length;
+  for(let i=0;i<seedStr.length;i++){
+    h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function(){
+    h = Math.imul(h ^ (h >>> 16), 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 3266489917);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+function rr(rng, min, max){ return min + rng()*(max-min); }
+function rri(rng, min, max){ return Math.round(rr(rng,min,max)); }
+function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
+function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+function fmtCr(v){
+  if(v>=100000) return '₹' + (v/100000).toFixed(2) + ' L Cr';
+  return '₹' + v.toLocaleString('en-IN') + ' Cr';
+}
+function fmtINR(v, dec=2){ return '₹' + Number(v).toLocaleString('en-IN', {minimumFractionDigits:dec, maximumFractionDigits:dec}); }
+function pct(v, dec=1){ return (v>=0?'+':'') + v.toFixed(dec) + '%'; }
+
+const dataCache = new Map();
+
+function generateStockData(meta){
+  if(dataCache.has(meta.symbol)) return dataCache.get(meta.symbol);
+  const rng = seededRng(meta.symbol);
+
+  // ---- price history (90 sessions, random walk) ----
+  let price = meta.basePrice * rr(rng,0.82,0.96);
+  const priceHistory = [];
+  const volHistory = [];
+  const baseVol = rri(rng, 800000, 9000000);
+  for(let i=0;i<90;i++){
+    const drift = rr(rng,-0.014,0.017);
+    price = Math.max(price*(1+drift), meta.basePrice*0.5);
+    priceHistory.push(Number(price.toFixed(2)));
+    volHistory.push(Math.round(baseVol * rr(rng,0.45,1.9)));
+  }
+  const cmp = priceHistory[priceHistory.length-1];
+  const prevClose = priceHistory[priceHistory.length-2];
+  const dayChange = ((cmp-prevClose)/prevClose)*100;
+  const high52 = Math.max(...priceHistory, meta.basePrice)*rr(rng,1.02,1.18);
+  const low52 = Math.min(...priceHistory, meta.basePrice)*rr(rng,0.78,0.97);
+
+  // last-session H/L/C for pivots
+  const lastC = cmp;
+  const lastH = cmp*rr(rng,1.004,1.02);
+  const lastL = cmp*rr(rng,0.98,0.996);
+
+  // ---- fundamentals ----
+  const fundamentals = {
+    salesGrowth1Y: rr(rng,-4,32),
+    salesGrowth3Y: rr(rng,-2,28),
+    salesGrowth5Y: rr(rng,0,24),
+    profitGrowth1Y: rr(rng,-10,42),
+    profitGrowth3Y: rr(rng,-5,34),
+    profitGrowth5Y: rr(rng,0,28),
+    epsGrowth: rr(rng,-8,36),
+    roe: rr(rng,4,32),
+    roce: rr(rng,5,34),
+    roa: rr(rng,1,18),
+    opMargin: rr(rng,6,38),
+    netMargin: rr(rng,2,26),
+    debtEquity: rr(rng,0,1.8),
+    interestCoverage: rr(rng,1.2,16),
+    fcfCr: rri(rng, -2000, 24000),
+    promoterHolding: rr(rng,28,74),
+    promoterPledge: rng() > 0.72 ? rr(rng,0.5,18) : 0,
+  };
+
+  // ---- institutional ----
+  const fiiCurr = rr(rng,4,32), fiiPrev = fiiCurr - rr(rng,-2.5,2.5);
+  const diiCurr = rr(rng,6,38), diiPrev = diiCurr - rr(rng,-2.2,2.2);
+  const mfCurr  = rr(rng,3,22), mfPrev  = mfCurr  - rr(rng,-1.8,1.8);
+  const insCurr = rr(rng,2,14), insPrev = insCurr - rr(rng,-1,1);
+  const institutional = {
+    fiiCurr, fiiPrev, diiCurr, diiPrev, mfCurr, mfPrev, insCurr, insPrev,
+    fiiChange: fiiCurr-fiiPrev, diiChange: diiCurr-diiPrev, mfChange: mfCurr-mfPrev,
+  };
+
+  // ---- technical ----
+  const dma20 = cmp*rr(rng,0.92,1.05);
+  const dma50 = cmp*rr(rng,0.88,1.06);
+  const dma100 = cmp*rr(rng,0.85,1.08);
+  const dma200 = cmp*rr(rng,0.8,1.1);
+  const rsi = rr(rng,22,82);
+  const macd = rr(rng,-18,22);
+  const bbUpper = cmp*rr(rng,1.03,1.09);
+  const bbLower = cmp*rr(rng,0.91,0.97);
+  const atr = cmp*rr(rng,0.012,0.035);
+  const vwap = cmp*rr(rng,0.97,1.03);
+  const avgVolume = Math.round(volHistory.reduce((a,b)=>a+b,0)/volHistory.length);
+  const currVolume = volHistory[volHistory.length-1];
+  const technical = { dma20,dma50,dma100,dma200,rsi,macd,bbUpper,bbLower,atr,vwap,avgVolume,currVolume };
+
+  // ---- valuation ----
+  const pe = rr(rng,8,58);
+  const industryPe = pe*rr(rng,0.75,1.3);
+  const pb = rr(rng,0.8,14);
+  const industryPb = pb*rr(rng,0.75,1.3);
+  const peg = pe / Math.max(fundamentals.profitGrowth3Y,1);
+  const evEbitda = rr(rng,4,26);
+  const priceToSales = rr(rng,0.6,12);
+  const valuation = { pe, industryPe, pb, industryPb, peg, evEbitda, priceToSales };
+
+  // ---- growth checklist ----
+  const growthChecks = {
+    quarterlyResultsBeat: rng()>0.45,
+    revenueGrowth: fundamentals.salesGrowth1Y>10,
+    profitGrowth: fundamentals.profitGrowth1Y>12,
+    orderBookGrowth: rng()>0.5,
+    capacityExpansion: rng()>0.55,
+    newProductLaunch: rng()>0.6,
+    sectorTailwinds: rng()>0.48,
+    promoterBuying: rng()>0.62,
+    institutionalBuying: institutional.fiiChange>0 || institutional.diiChange>0,
+    positiveGuidance: rng()>0.5,
+  };
+
+  // ---- shareholding pattern (for donut) ----
+  const public_ = clamp(100 - fundamentals.promoterHolding - fiiCurr - diiCurr, 2, 60);
+  const shareholding = { promoter:fundamentals.promoterHolding, fii:fiiCurr, dii:diiCurr, public: public_ };
+
+  // ---- quarterly revenue/profit series (5 quarters) ----
+  const quarters = ['Q1','Q2','Q3','Q4','Q1'];
+  let rev = meta.mcapCr*rr(rng,0.02,0.06);
+  const quarterlyRevenue = [], quarterlyProfit = [];
+  for(let i=0;i<5;i++){
+    rev = rev*(1+rr(rng,-0.05,0.09));
+    quarterlyRevenue.push(Math.round(rev));
+    quarterlyProfit.push(Math.round(rev*rr(rng,0.06,0.22)));
+  }
+  const revenue5Y = [], profit5Y = [];
+  let rBase = rev*rr(rng,0.55,0.75), pBase = quarterlyProfit[quarterlyProfit.length-1]*4*rr(rng,0.5,0.7);
+  for(let i=0;i<5;i++){
+    rBase *= (1+rr(rng,0.03,0.16));
+    pBase *= (1+rr(rng,0.0,0.22));
+    revenue5Y.push(Math.round(rBase));
+    profit5Y.push(Math.round(pBase));
+  }
+
+  // ---- pivot point support/resistance ----
+  const P = (lastH+lastL+lastC)/3;
+  const R1 = 2*P-lastL, S1 = 2*P-lastH;
+  const R2 = P+(lastH-lastL), S2 = P-(lastH-lastL);
+  const R3 = lastH+2*(P-lastL), S3 = lastL-2*(lastH-P);
+  const pivots = {P,R1,R2,R3,S1,S2,S3};
+
+  const data = {
+    meta, cmp, prevClose, dayChange, high52, low52, priceHistory, volHistory,
+    fundamentals, institutional, technical, valuation, growthChecks, shareholding,
+    quarterlyRevenue, quarterlyProfit, quarters, revenue5Y, profit5Y, pivots,
+    bookValue: cmp / rr(rng,1.2,4.5),
+    beta: rr(rng,0.55,1.8),
+    dividendYield: rr(rng,0,3.2),
+    sharesOutstandingCr: Math.round(meta.mcapCr/cmp*100)/100,
+    analystRating: pick(rng,['Strong Buy','Buy','Accumulate','Hold','Reduce']),
+    enterpriseValueCr: Math.round(meta.mcapCr * rr(rng,0.92,1.15)),
+  };
+  dataCache.set(meta.symbol, data);
+  return data;
+}
+
+function refreshStockData(symbol){ dataCache.delete(symbol); }
+
+/* Placeholder — swap in real calls once API Configuration keys are present */
+async function fetchLiveData(symbol, provider){
+  const keys = getApiConfig();
+  if(!keys[provider]){
+    return { ok:false, reason:'NO_API_KEY' };
+  }
+  try{
+    // Example shape only — actual endpoints vary per provider and are NOT
+    // called from this offline demo build to avoid exposing keys client-side
+    // without a backend proxy. Wire this up to your own secured endpoint.
+    // const res = await fetch(`https://your-proxy.example.com/${provider}/${symbol}`);
+    // return { ok:true, data: await res.json() };
+    return { ok:false, reason:'NOT_WIRED' };
+  }catch(err){
+    return { ok:false, reason:'NETWORK_ERROR', error:String(err) };
+  }
+}
+
+/* ---------------------------------------------------------------------- *
+ * 3. SCORING ENGINE
+ * ---------------------------------------------------------------------- */
+function scoreFundamental(f){
+  let s=0; const checks=[];
+  const add=(cond,pts,label)=>{ if(cond) s+=pts; checks.push({label,pass:cond,pts}); };
+  add(f.salesGrowth3Y>12, 5, 'Sales Growth 3Y > 12%');
+  add(f.profitGrowth3Y>15, 5, 'Profit Growth 3Y > 15%');
+  add(f.roe>15, 5, 'ROE > 15%');
+  add(f.roce>18, 5, 'ROCE > 18%');
+  add(f.debtEquity<0.5, 5, 'Debt/Equity < 0.50');
+  add(f.promoterHolding>50, 5, 'Promoter Holding > 50%');
+  add(f.promoterPledge===0, 5, 'Promoter Pledge = 0%');
+  add(f.netMargin>10, 5, 'Net Profit Margin > 10%');
+  return { score:s, max:40, checks };
+}
+function scoreInstitutional(inst){
+  let s=0; const checks=[];
+  const add=(cond,pts,label)=>{ if(cond) s+=pts; checks.push({label,pass:cond,pts}); };
+  add(inst.fiiChange>0, 8, 'FII Holding Increasing');
+  add(inst.diiChange>0, 8, 'DII Holding Increasing');
+  add(inst.mfChange>0, 5, 'Mutual Fund Holding Increasing');
+  add(inst.insCurr>=inst.insPrev, 4, 'Insurance Holding Increasing');
+  return { score:s, max:25, checks };
+}
+function scoreTechnical(t, cmp, high52){
+  let s=0; const checks=[];
+  const add=(cond,pts,label)=>{ if(cond) s+=pts; checks.push({label,pass:cond,pts}); };
+  add(cmp>t.dma20, 3, 'Above 20 DMA');
+  add(cmp>t.dma50, 3, 'Above 50 DMA');
+  add(cmp>t.dma200, 4, 'Above 200 DMA');
+  add(t.dma50>t.dma200, 4, 'Golden Cross (50 DMA > 200 DMA)');
+  add(t.currVolume>t.avgVolume*1.3, 3, 'Volume Breakout');
+  add(cmp>high52*0.93, 3, 'Near 52 Week High');
+  return { score:s, max:20, checks };
+}
+function scoreValuation(v){
+  let s=0; const checks=[];
+  const add=(cond,pts,label)=>{ if(cond) s+=pts; checks.push({label,pass:cond,pts}); };
+  add(v.pe < v.industryPe, 3, 'PE below Industry PE');
+  add(v.pb < v.industryPb, 2, 'PB below Industry PB');
+  add(v.peg < 1, 3, 'PEG Ratio < 1');
+  add(v.evEbitda < 18, 2, 'EV/EBITDA reasonable (< 18)');
+  return { score:s, max:10, checks };
+}
+function scoreGrowth(g){
+  const flags = Object.values(g);
+  const trueCount = flags.filter(Boolean).length;
+  const score = Math.round((trueCount/flags.length)*5*10)/10;
+  return { score, max:5, trueCount, total:flags.length };
+}
+function totalRating(data){
+  const f = scoreFundamental(data.fundamentals);
+  const i = scoreInstitutional(data.institutional);
+  const t = scoreTechnical(data.technical, data.cmp, data.high52);
+  const v = scoreValuation(data.valuation);
+  const g = scoreGrowth(data.growthChecks);
+  const total = f.score+i.score+t.score+v.score+g.score;
+  let rating, badgeClass;
+  if(total>=90){ rating='STRONG BUY'; badgeClass='badge-strongbuy'; }
+  else if(total>=80){ rating='BUY ON DIPS'; badgeClass='badge-buydips'; }
+  else if(total>=70){ rating='WATCHLIST'; badgeClass='badge-watchlist'; }
+  else { rating='AVOID'; badgeClass='badge-avoid'; }
+  return { f,i,t,v,g,total:Math.round(total*10)/10, rating, badgeClass };
+}
+function scoreColorClass(score,max){
+  const p = score/max;
+  if(p>=0.7) return 'score-green';
+  if(p>=0.45) return 'score-amber';
+  return 'score-red';
+}
+function dotClass(cond, warn){
+  if(warn) return 'dot-amber';
+  return cond ? 'dot-green' : 'dot-red';
+}
+
+/* ---------------------------------------------------------------------- *
+ * 4. STATE + NAVIGATION
+ * ---------------------------------------------------------------------- */
+let currentSymbol = null;
+let watchlist = loadWatchlist();
+let compareList = [];
+let charts = {}; // keep Chart.js instances so we can destroy on re-render
+
+function safeLocalGet(key, fallback){
+  try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch(e){ return fallback; }
+}
+function safeLocalSet(key, val){
+  try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){ /* ignore quota / privacy errors */ }
+}
+function loadWatchlist(){ return safeLocalGet('aavesh_watchlist', []); }
+function saveWatchlist(){ safeLocalSet('aavesh_watchlist', watchlist); }
+function getApiConfig(){ return safeLocalGet('aavesh_api_config', {}); }
+function setApiConfig(cfg){ safeLocalSet('aavesh_api_config', cfg); }
+
+document.addEventListener('DOMContentLoaded', init);
+
+function init(){
+  buildSuggestions();
+  bindNav();
+  bindHeaderActions();
+  buildScreenerFilters();
+  buildCompareSelect();
+  buildApiConfigForm();
+  renderScreener();
+  renderWatchlist();
+  renderOpportunities();
+  applySavedTheme();
+}
+
+function bindNav(){
+  document.querySelectorAll('.side-link').forEach(link=>{
+    link.addEventListener('click', ()=>{
+      document.querySelectorAll('.side-link').forEach(l=>l.classList.remove('active'));
+      link.classList.add('active');
+      const page = link.dataset.page;
+      document.querySelectorAll('.page-section').forEach(s=>s.classList.toggle('active', s.dataset.page===page));
+      document.getElementById('reportRoot').scrollIntoView({behavior:'smooth', block:'start'});
+      document.getElementById('sidebar').classList.remove('open');
+    });
+  });
+  document.getElementById('sidebarToggle').addEventListener('click', ()=>{
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+}
+
+function goToPage(page){
+  document.querySelectorAll('.side-link').forEach(l=>l.classList.toggle('active', l.dataset.page===page));
+  document.querySelectorAll('.page-section').forEach(s=>s.classList.toggle('active', s.dataset.page===page));
+}
+
+/* ---------------------------------------------------------------------- *
+ * 5. SEARCH / AUTOSUGGEST
+ * ---------------------------------------------------------------------- */
+function buildSuggestions(){
+  const input = document.getElementById('searchInput');
+  const box = document.getElementById('suggestBox');
+  input.addEventListener('input', ()=>{
+    const q = input.value.trim().toUpperCase();
+    if(!q){ box.style.display='none'; return; }
+    const matches = STOCK_UNIVERSE.filter(s=> s.symbol.includes(q) || s.name.toUpperCase().includes(q)).slice(0,8);
+    if(!matches.length){ box.style.display='none'; return; }
+    box.innerHTML = matches.map(s=>`
+      <div class="suggest-item" data-symbol="${s.symbol}">
+        <span class="sym">${s.symbol}</span>
+        <span class="nm">${s.name}</span>
+      </div>`).join('');
+    box.style.display='block';
+    box.querySelectorAll('.suggest-item').forEach(item=>{
+      item.addEventListener('click', ()=>{
+        input.value = item.dataset.symbol;
+        box.style.display='none';
+        analyzeSymbol(item.dataset.symbol);
+      });
+    });
+  });
+  document.addEventListener('click', (e)=>{
+    if(!box.contains(e.target) && e.target!==input) box.style.display='none';
+  });
+  input.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter'){
+      box.style.display='none';
+      const q = input.value.trim().toUpperCase();
+      const match = STOCK_UNIVERSE.find(s=>s.symbol===q) || STOCK_UNIVERSE.find(s=>s.symbol.includes(q));
+      if(match) analyzeSymbol(match.symbol);
+    }
+  });
+  document.getElementById('analyzeBtn').addEventListener('click', ()=>{
+    const q = input.value.trim().toUpperCase();
+    const match = STOCK_UNIVERSE.find(s=>s.symbol===q) || STOCK_UNIVERSE.find(s=>s.symbol.includes(q));
+    if(match) analyzeSymbol(match.symbol);
+    else alert('Symbol not found in demo coverage universe. Try RELIANCE, TCS, HDFCBANK, BEL, HAL, IRFC, SBIN, LT, TATAMOTORS...');
+  });
+}
+
+function analyzeSymbol(symbol){
+  currentSymbol = symbol;
+  const meta = STOCK_UNIVERSE.find(s=>s.symbol===symbol);
+  showLoadingState();
+  setTimeout(()=>{ // simulate async fetch latency
+    const data = generateStockData(meta);
+    renderAll(data);
+    document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
+    goToPage('overview');
+  }, 380);
+}
+
+function showLoadingState(){
+  document.getElementById('overviewEmpty').style.display='none';
+  const c = document.getElementById('overviewContent');
+  c.style.display='block';
+  document.getElementById('ovKpiGrid').innerHTML = Array(8).fill('<div class="kpi-card"><div class="skeleton" style="height:38px;"></div></div>').join('');
+}
+
+/* ---------------------------------------------------------------------- *
+ * 6. RENDER — OVERVIEW
+ * ---------------------------------------------------------------------- */
+function renderAll(data){
+  renderOverview(data);
+  renderFundamental(data);
+  renderInstitutional(data);
+  renderTechnical(data);
+  renderSupport(data);
+  renderValuation(data);
+  renderGrowth(data);
+  renderRisk(data);
+  renderRating(data);
+  renderRecommendation(data);
+  renderCharts(data);
+}
+
+function renderOverview(data){
+  document.getElementById('overviewEmpty').style.display='none';
+  document.getElementById('overviewContent').style.display='block';
+
+  document.getElementById('ovCompanyName').textContent = data.meta.name;
+  document.getElementById('ovMeta').textContent = `${data.meta.symbol} · NSE / BSE · ${data.meta.sector} — ${data.meta.industry}`;
+  document.getElementById('ovPrice').textContent = fmtINR(data.cmp);
+  const chEl = document.getElementById('ovChange');
+  chEl.innerHTML = `<span class="${data.dayChange>=0?'up':'down'}"><i class="bi bi-caret-${data.dayChange>=0?'up':'down'}-fill"></i> ${pct(data.dayChange)} today</span>`;
+
+  const star = document.getElementById('ovStar');
+  star.classList.toggle('active', watchlist.includes(data.meta.symbol));
+  star.onclick = ()=>toggleWatchlist(data.meta.symbol);
+
+  const kpis = [
+    ['Market Cap', fmtCr(data.meta.mcapCr)],
+    ['Enterprise Value', fmtCr(data.enterpriseValueCr)],
+    ['52W High', fmtINR(data.high52)],
+    ['52W Low', fmtINR(data.low52)],
+    ['Book Value', fmtINR(data.bookValue)],
+    ['Face Value', '₹'+data.meta.faceValue],
+    ['Dividend Yield', data.dividendYield.toFixed(2)+'%'],
+    ['Shares Outstanding', data.sharesOutstandingCr.toLocaleString('en-IN')+' Cr'],
+    ['Beta', data.beta.toFixed(2)],
+    ['Analyst Rating', data.analystRating],
+  ];
+  document.getElementById('ovKpiGrid').innerHTML = kpis.map(([l,v])=>`
+    <div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value" style="font-size:16px;">${v}</div></div>
+  `).join('');
+
+  const r = totalRating(data);
+  document.getElementById('ovScoreMini').innerHTML = `
+    <div class="text-center mb-2">
+      <div class="kpi-value" style="font-size:34px;">${r.total}<span style="font-size:15px; color:var(--text-muted);">/100</span></div>
+      <span class="rating-badge ${r.badgeClass}">${r.rating}</span>
+    </div>
+    ${miniScoreBar('Fundamental', r.f.score, r.f.max)}
+    ${miniScoreBar('Institutional', r.i.score, r.i.max)}
+    ${miniScoreBar('Technical', r.t.score, r.t.max)}
+    ${miniScoreBar('Valuation', r.v.score, r.v.max)}
+    ${miniScoreBar('Growth', r.g.score, r.g.max)}
+  `;
+
+  const ctx = document.getElementById('ovPriceChart').getContext('2d');
+  destroyChart('ovPrice');
+  charts.ovPrice = new Chart(ctx, {
+    type:'line',
+    data:{ labels:data.priceHistory.map((_,i)=>i+1),
+      datasets:[{ data:data.priceHistory, borderColor:'#22C55E', backgroundColor:'rgba(34,197,94,.12)', fill:true, tension:.3, pointRadius:0, borderWidth:2 }]},
+    options: chartBaseOptions(true)
+  });
+}
+
+function miniScoreBar(label, score, max){
+  const p = Math.round((score/max)*100);
+  const cls = scoreColorClass(score,max);
+  const color = cls==='score-green'?'var(--green)':cls==='score-amber'?'var(--amber)':'var(--red)';
+  return `
+    <div style="margin-bottom:10px;">
+      <div class="d-flex justify-content-between" style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+        <span>${label}</span><span class="font-mono">${score}/${max}</span>
+      </div>
+      <div style="height:6px; border-radius:4px; background:var(--card-2); overflow:hidden;">
+        <div style="height:100%; width:${p}%; background:${color}; border-radius:4px;"></div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 7. RENDER — FUNDAMENTAL
+ * ---------------------------------------------------------------------- */
+function renderFundamental(data){
+  const f = data.fundamentals;
+  const sc = scoreFundamental(f);
+  const rows = [
+    ['Sales Growth 1Y', pct(f.salesGrowth1Y), f.salesGrowth1Y>12],
+    ['Sales Growth 3Y', pct(f.salesGrowth3Y), f.salesGrowth3Y>12],
+    ['Sales Growth 5Y', pct(f.salesGrowth5Y), f.salesGrowth5Y>10],
+    ['Profit Growth 1Y', pct(f.profitGrowth1Y), f.profitGrowth1Y>15],
+    ['Profit Growth 3Y', pct(f.profitGrowth3Y), f.profitGrowth3Y>15],
+    ['Profit Growth 5Y', pct(f.profitGrowth5Y), f.profitGrowth5Y>12],
+    ['EPS Growth', pct(f.epsGrowth), f.epsGrowth>12],
+    ['ROE', f.roe.toFixed(1)+'%', f.roe>15],
+    ['ROCE', f.roce.toFixed(1)+'%', f.roce>18],
+    ['ROA', f.roa.toFixed(1)+'%', f.roa>8],
+    ['Operating Margin', f.opMargin.toFixed(1)+'%', f.opMargin>18],
+    ['Net Profit Margin', f.netMargin.toFixed(1)+'%', f.netMargin>10],
+    ['Debt to Equity', f.debtEquity.toFixed(2), f.debtEquity<0.5],
+    ['Interest Coverage Ratio', f.interestCoverage.toFixed(1)+'x', f.interestCoverage>5],
+    ['Free Cash Flow', fmtCr(f.fcfCr), f.fcfCr>0],
+    ['Promoter Holding', f.promoterHolding.toFixed(1)+'%', f.promoterHolding>50],
+    ['Promoter Pledge', f.promoterPledge.toFixed(1)+'%', f.promoterPledge===0],
+  ];
+  document.getElementById('fundamentalRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-bar-chart-line"></i> Financial Health Checklist</h5>
+            <span class="score-pill ${scoreColorClass(sc.score,sc.max)} score-pill">${sc.score}/${sc.max}</span></div>
+          ${rows.map(([l,v,ok])=>`
+            <div class="metric-row"><span class="metric-name"><span class="tag-dot ${dotClass(ok)}"></span>${l}</span><span class="metric-val">${v}</span></div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card-panel mb-3">
+          <div class="panel-head"><h5><i class="bi bi-check2-circle"></i> Ideal Conditions</h5></div>
+          <div class="text-center mb-2">
+            <div class="kpi-value" style="font-size:30px;">${sc.score}<span style="font-size:14px;color:var(--text-muted);">/40</span></div>
+          </div>
+          ${sc.checks.map(c=>`
+            <div class="check-row ${c.pass?'check-yes':'check-no'}"><i class="bi bi-${c.pass?'check-circle-fill':'x-circle'}"></i> ${c.label}</div>
+          `).join('')}
+        </div>
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-bar-chart"></i> Revenue vs Profit (5Y)</h5></div>
+          <div class="chart-box"><canvas id="fundRevProfitChart"></canvas></div>
+        </div>
+      </div>
+    </div>`;
+  const ctx = document.getElementById('fundRevProfitChart').getContext('2d');
+  destroyChart('fundRevProfit');
+  charts.fundRevProfit = new Chart(ctx,{
+    type:'bar',
+    data:{ labels:['Y-4','Y-3','Y-2','Y-1','Latest'], datasets:[
+      {label:'Revenue', data:data.revenue5Y, backgroundColor:'rgba(76,141,255,.65)', borderRadius:5},
+      {label:'Profit', data:data.profit5Y, backgroundColor:'rgba(34,197,94,.75)', borderRadius:5},
+    ]},
+    options: chartBaseOptions(false, true)
+  });
+}
+
+/* ---------------------------------------------------------------------- *
+ * 8. RENDER — INSTITUTIONAL
+ * ---------------------------------------------------------------------- */
+function renderInstitutional(data){
+  const inst = data.institutional;
+  const sc = scoreInstitutional(inst);
+  const rowsCurr = [
+    ['FII Holding', inst.fiiCurr, inst.fiiPrev],
+    ['DII Holding', inst.diiCurr, inst.diiPrev],
+    ['Mutual Fund Holding', inst.mfCurr, inst.mfPrev],
+    ['Insurance Holding', inst.insCurr, inst.insPrev],
+  ];
+  const smartMoney = inst.fiiChange>0 && inst.diiChange>0 ? 'Smart Money Entering — Accumulation'
+    : (inst.fiiChange<0 && inst.diiChange<0 ? 'Smart Money Exiting — Distribution' : 'Mixed Institutional Activity');
+  document.getElementById('institutionalRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-bank"></i> Shareholding Movement (QoQ)</h5>
+            <span class="score-pill ${scoreColorClass(sc.score,sc.max)}">${sc.score}/${sc.max}</span></div>
+          <div class="table-scroll"><table class="table-clean">
+            <thead><tr><th class="txt">Category</th><th>Current Qtr</th><th>Previous Qtr</th><th>Change</th></tr></thead>
+            <tbody>
+            ${rowsCurr.map(([l,c,p])=>{
+              const ch=c-p;
+              return `<tr><td class="txt">${l}</td><td>${c.toFixed(2)}%</td><td>${p.toFixed(2)}%</td>
+                <td class="${ch>=0?'up':'down'}">${pct(ch)}</td></tr>`;
+            }).join('')}
+            </tbody>
+          </table></div>
+          <div class="mt-3 p-3" style="background:${inst.fiiChange>0&&inst.diiChange>0?'var(--green-soft)':inst.fiiChange<0&&inst.diiChange<0?'var(--red-soft)':'var(--amber-soft)'}; border-radius:10px; font-size:13px; font-weight:600;">
+            <i class="bi bi-lightning-charge-fill"></i> ${smartMoney}
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-pie-chart-fill"></i> Shareholding Pattern</h5></div>
+          <div class="chart-box"><canvas id="instShareholdingChart"></canvas></div>
+        </div>
+      </div>
+    </div>`;
+  const ctx = document.getElementById('instShareholdingChart').getContext('2d');
+  destroyChart('instShareholding');
+  charts.instShareholding = new Chart(ctx,{
+    type:'doughnut',
+    data:{ labels:['Promoter','FII','DII','Public'], datasets:[{
+      data:[data.shareholding.promoter, data.shareholding.fii, data.shareholding.dii, data.shareholding.public],
+      backgroundColor:['#D4A72C','#4C8DFF','#22C55E','#5C6480'], borderWidth:0
+    }]},
+    options:{ plugins:{legend:{position:'bottom', labels:{color:getThemeTextColor(), boxWidth:10, font:{size:11}}}}, cutout:'62%' }
+  });
+}
+
+/* ---------------------------------------------------------------------- *
+ * 9. RENDER — TECHNICAL
+ * ---------------------------------------------------------------------- */
+function renderTechnical(data){
+  const t = data.technical;
+  const sc = scoreTechnical(t, data.cmp, data.high52);
+  const rows = [
+    ['Current Price', fmtINR(data.cmp)],
+    ['20 DMA', fmtINR(t.dma20)],
+    ['50 DMA', fmtINR(t.dma50)],
+    ['100 DMA', fmtINR(t.dma100)],
+    ['200 DMA', fmtINR(t.dma200)],
+    ['RSI (14)', t.rsi.toFixed(1)],
+    ['MACD', t.macd.toFixed(2)],
+    ['Bollinger Upper', fmtINR(t.bbUpper)],
+    ['Bollinger Lower', fmtINR(t.bbLower)],
+    ['ATR', fmtINR(t.atr)],
+    ['VWAP', fmtINR(t.vwap)],
+    ['Current Volume', t.currVolume.toLocaleString('en-IN')],
+    ['Average Volume', t.avgVolume.toLocaleString('en-IN')],
+  ];
+  document.getElementById('technicalRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-graph-up-arrow"></i> Indicator Panel</h5></div>
+          ${rows.map(([l,v])=>`<div class="metric-row"><span class="metric-name">${l}</span><span class="metric-val">${v}</span></div>`).join('')}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-check2-square"></i> Signal Checklist</h5>
+            <span class="score-pill ${scoreColorClass(sc.score,sc.max)}">${sc.score}/${sc.max}</span></div>
+          ${sc.checks.map(c=>`<div class="check-row ${c.pass?'check-yes':'check-no'}"><i class="bi bi-${c.pass?'check-circle-fill':'x-circle'}"></i> ${c.label}</div>`).join('')}
+          <div class="mt-3">
+            <div class="kpi-label mb-1">RSI Gauge</div>
+            <div style="height:8px; border-radius:5px; background:linear-gradient(90deg,#EF4444,#F5B942,#22C55E,#F5B942,#EF4444); position:relative;">
+              <div style="position:absolute; top:-4px; left:${clamp(t.rsi,0,100)}%; width:2px; height:16px; background:var(--text);"></div>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size:10.5px; color:var(--text-faint); margin-top:3px;">
+              <span>Oversold</span><span>Neutral</span><span>Overbought</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 10. RENDER — SUPPORT & RESISTANCE
+ * ---------------------------------------------------------------------- */
+function renderSupport(data){
+  const p = data.pivots;
+  const levels = [
+    {label:'R3', val:p.R3, type:'res'}, {label:'R2', val:p.R2, type:'res'}, {label:'R1', val:p.R1, type:'res'},
+    {label:'Pivot', val:p.P, type:'pivot'},
+    {label:'S1', val:p.S1, type:'sup'}, {label:'S2', val:p.S2, type:'sup'}, {label:'S3', val:p.S3, type:'sup'},
+  ];
+  const maxDist = Math.max(...levels.map(l=>Math.abs(l.val-data.cmp)));
+  document.getElementById('supportRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-align-center"></i> Pivot Levels vs Current Price (${fmtINR(data.cmp)})</h5></div>
+          ${levels.map(l=>{
+            const dist = ((l.val-data.cmp)/data.cmp*100);
+            const prob = clamp(100 - Math.abs(dist)*9, 12, 92).toFixed(0);
+            const color = l.type==='res' ? 'var(--red)' : l.type==='sup' ? 'var(--green)' : 'var(--gold)';
+            const width = clamp((Math.abs(l.val-data.cmp)/maxDist)*100, 6, 100);
+            return `
+            <div class="sr-item">
+              <div style="width:52px; font-weight:700; font-family:var(--font-mono); color:${color};">${l.label}</div>
+              <div style="width:100px; font-family:var(--font-mono);">${fmtINR(l.val)}</div>
+              <div class="sr-bar"><span style="width:${width}%; background:${color};"></span></div>
+              <div style="width:80px; text-align:right; font-family:var(--font-mono); color:var(--text-muted); font-size:11.5px;">${pct(dist)}</div>
+              <div style="width:70px; text-align:right; font-size:11.5px; color:var(--text-faint);">${prob}% conf.</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-info-circle"></i> How this is derived</h5></div>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:0;">
+            Classic floor-trader pivot formula using the latest session&rsquo;s high, low and close:<br><br>
+            <span class="font-mono">P = (H+L+C)/3</span><br>
+            <span class="font-mono">R1 = 2P&minus;L &nbsp; S1 = 2P&minus;H</span><br>
+            <span class="font-mono">R2 = P+(H&minus;L) &nbsp; S2 = P&minus;(H&minus;L)</span><br>
+            <span class="font-mono">R3 = H+2(P&minus;L) &nbsp; S3 = L&minus;2(H&minus;P)</span><br><br>
+            Confidence % is a simple distance-decay heuristic, not a statistical model — treat it as a rough visual guide only.
+          </p>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 11. RENDER — VALUATION
+ * ---------------------------------------------------------------------- */
+function renderValuation(data){
+  const v = data.valuation;
+  const sc = scoreValuation(v);
+  let verdict='Fair Value', vClass='score-amber';
+  if(sc.score>=8){ verdict='Undervalued'; vClass='score-green'; }
+  else if(sc.score<=4){ verdict='Overvalued'; vClass='score-red'; }
+  const rows = [
+    ['PE Ratio', v.pe.toFixed(1), v.industryPe.toFixed(1)],
+    ['PB Ratio', v.pb.toFixed(2), v.industryPb.toFixed(2)],
+  ];
+  document.getElementById('valuationRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-tags"></i> Relative Valuation</h5>
+            <span class="score-pill ${scoreColorClass(sc.score,sc.max)}">${sc.score}/${sc.max}</span></div>
+          <div class="table-scroll"><table class="table-clean">
+            <thead><tr><th class="txt">Metric</th><th>Stock</th><th>Industry</th></tr></thead>
+            <tbody>
+              ${rows.map(([l,s,i])=>`<tr><td class="txt">${l}</td><td>${s}</td><td>${i}</td></tr>`).join('')}
+              <tr><td class="txt">PEG Ratio</td><td colspan="2">${v.peg.toFixed(2)}</td></tr>
+              <tr><td class="txt">EV / EBITDA</td><td colspan="2">${v.evEbitda.toFixed(1)}x</td></tr>
+              <tr><td class="txt">Price to Sales</td><td colspan="2">${v.priceToSales.toFixed(2)}x</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card-panel text-center">
+          <div class="panel-head"><h5 class="mx-auto"><i class="bi bi-bullseye"></i> Verdict</h5></div>
+          <span class="score-pill ${vClass}" style="font-size:16px; padding:8px 20px;">${verdict}</span>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:14px;">Based on PE/PB vs industry, PEG and EV/EBITDA thresholds.</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 12. RENDER — GROWTH
+ * ---------------------------------------------------------------------- */
+function renderGrowth(data){
+  const g = data.growthChecks;
+  const sc = scoreGrowth(g);
+  const labels = {
+    quarterlyResultsBeat:'Quarterly Results Beat Estimates', revenueGrowth:'Revenue Growth',
+    profitGrowth:'Profit Growth', orderBookGrowth:'Order Book Growth', capacityExpansion:'Capacity Expansion',
+    newProductLaunch:'New Product Launch', sectorTailwinds:'Sector Tailwinds', promoterBuying:'Promoter Buying',
+    institutionalBuying:'Institutional Buying', positiveGuidance:'Positive Earnings Guidance',
+  };
+  document.getElementById('growthRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-rocket-takeoff"></i> Growth Catalysts</h5>
+            <span class="score-pill ${scoreColorClass(sc.score,sc.max)}">${sc.score}/${sc.max}</span></div>
+          ${Object.keys(labels).map(k=>`<div class="check-row ${g[k]?'check-yes':'check-no'}"><i class="bi bi-${g[k]?'check-circle-fill':'x-circle'}"></i> ${labels[k]}</div>`).join('')}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-bar-chart"></i> Quarterly Results Trend</h5></div>
+          <div class="chart-box"><canvas id="growthQuarterlyChart"></canvas></div>
+        </div>
+      </div>
+    </div>`;
+  const ctx = document.getElementById('growthQuarterlyChart').getContext('2d');
+  destroyChart('growthQuarterly');
+  charts.growthQuarterly = new Chart(ctx,{
+    type:'bar',
+    data:{ labels:data.quarters, datasets:[{ label:'Revenue (₹Cr)', data:data.quarterlyRevenue, backgroundColor:'rgba(76,141,255,.7)', borderRadius:5 }]},
+    options: chartBaseOptions(false)
+  });
+}
+
+/* ---------------------------------------------------------------------- *
+ * 13. RENDER — RISK / REWARD
+ * ---------------------------------------------------------------------- */
+function renderRisk(data){
+  const p = data.pivots;
+  const entry = data.cmp, stopLoss = p.S1, t1 = p.R1, t2 = p.R2, t3 = p.R3;
+  const riskPct = ((entry-stopLoss)/entry)*100;
+  const rewardPct = ((t2-entry)/entry)*100;
+  const rrRatio = (rewardPct/riskPct);
+  document.getElementById('riskRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-shield-exclamation"></i> Suggested Trade Structure</h5></div>
+          <div class="row g-2 text-center mb-3">
+            ${[['Entry',entry,'flat'],['Stop Loss',stopLoss,'down'],['Target 1',t1,'up'],['Target 2',t2,'up'],['Target 3',t3,'up']].map(([l,v,c])=>`
+              <div class="col"><div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value ${c}" style="font-size:16px;">${fmtINR(v)}</div></div></div>
+            `).join('')}
+          </div>
+          <div class="metric-row"><span class="metric-name">Risk %</span><span class="metric-val down">${riskPct.toFixed(2)}%</span></div>
+          <div class="metric-row"><span class="metric-name">Reward % (to Target 2)</span><span class="metric-val up">${rewardPct.toFixed(2)}%</span></div>
+          <div class="metric-row"><span class="metric-name">Risk : Reward Ratio</span><span class="metric-val">1 : ${rrRatio.toFixed(2)}</span></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-rulers"></i> Visual Range</h5></div>
+          <div style="height:220px; position:relative; display:flex; flex-direction:column-reverse; gap:6px;">
+            ${[['Target 3',t3,'var(--green)'],['Target 2',t2,'var(--green)'],['Target 1',t1,'var(--green)'],['Entry',entry,'var(--gold)'],['Stop Loss',stopLoss,'var(--red)']]
+              .map(([l,v])=>`<div class="d-flex justify-content-between" style="font-size:11.5px;"><span style="color:var(--text-muted);">${l}</span><span class="font-mono">${fmtINR(v)}</span></div>`).join('')}
+          </div>
+          <p style="font-size:11px; color:var(--text-faint); margin-top:6px;">Illustrative only — always size positions to your own risk tolerance.</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 14. RENDER — AI RATING (signature gauge)
+ * ---------------------------------------------------------------------- */
+function renderRating(data){
+  const r = totalRating(data);
+  document.getElementById('ratingRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <div class="card-panel gauge-wrap">
+          <svg viewBox="0 0 240 140" width="100%" style="max-width:320px;">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#EF4444"/>
+                <stop offset="45%" stop-color="#F5B942"/>
+                <stop offset="75%" stop-color="#22C55E"/>
+                <stop offset="100%" stop-color="#0EA86C"/>
+              </linearGradient>
+            </defs>
+            <path d="M 20 130 A 100 100 0 0 1 220 130" fill="none" stroke="var(--border)" stroke-width="18" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 20 130 A 100 100 0 0 1 220 130" fill="none" stroke="url(#gaugeGrad)" stroke-width="18" stroke-linecap="round"
+              stroke-dasharray="314" stroke-dashoffset="${314 - (314*(r.total/100))}"/>
+            <g id="gaugeNeedle" style="transform-origin:120px 130px; transform:rotate(${-90 + (r.total/100*180)}deg);">
+              <line x1="120" y1="130" x2="120" y2="48" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="120" cy="130" r="7" fill="var(--text)"/>
+            </g>
+            <text x="120" y="118" text-anchor="middle" font-family="JetBrains Mono" font-size="26" font-weight="700" fill="var(--text)">${r.total}</text>
+          </svg>
+          <span class="rating-badge ${r.badgeClass}">${r.rating}</span>
+          <div class="d-flex justify-content-between w-100 mt-3" style="font-size:10.5px; color:var(--text-faint); max-width:320px;">
+            <span>0 · AVOID</span><span>70 · WATCH</span><span>80 · DIPS</span><span>90 · STRONG BUY</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="card-panel">
+          <div class="panel-head"><h5><i class="bi bi-diagram-3"></i> Score Composition</h5></div>
+          ${miniScoreBar('Fundamental (weight 40)', r.f.score, r.f.max)}
+          ${miniScoreBar('Institutional (weight 25)', r.i.score, r.i.max)}
+          ${miniScoreBar('Technical (weight 20)', r.t.score, r.t.max)}
+          ${miniScoreBar('Valuation (weight 10)', r.v.score, r.v.max)}
+          ${miniScoreBar('Growth (weight 5)', r.g.score, r.g.max)}
+          <div class="table-scroll mt-2"><table class="table-clean">
+            <thead><tr><th class="txt">Band</th><th class="txt">Rating</th></tr></thead>
+            <tbody>
+              <tr><td class="txt">90 &ndash; 100</td><td class="txt up">STRONG BUY</td></tr>
+              <tr><td class="txt">80 &ndash; 89</td><td class="txt" style="color:var(--blue);">BUY ON DIPS</td></tr>
+              <tr><td class="txt">70 &ndash; 79</td><td class="txt" style="color:var(--amber);">WATCHLIST</td></tr>
+              <tr><td class="txt">Below 70</td><td class="txt down">AVOID</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 15. RENDER — AI RECOMMENDATION
+ * ---------------------------------------------------------------------- */
+function renderRecommendation(data){
+  const r = totalRating(data);
+  const strengths=[], weaknesses=[], opportunities=[], risks=[];
+  r.f.checks.forEach(c=> c.pass ? strengths.push(c.label) : weaknesses.push(c.label));
+  r.t.checks.forEach(c=> c.pass ? strengths.push(c.label) : null);
+  r.i.checks.forEach(c=> c.pass ? opportunities.push('Rising institutional interest: '+c.label) : risks.push('Weak signal: '+c.label));
+  Object.entries(data.growthChecks).forEach(([k,v])=>{ if(v) opportunities.push('Growth catalyst active'); });
+  if(data.fundamentals.debtEquity>1) risks.push('Elevated leverage (Debt/Equity ' + data.fundamentals.debtEquity.toFixed(2) + ')');
+  if(data.fundamentals.promoterPledge>0) risks.push('Promoter shares pledged (' + data.fundamentals.promoterPledge.toFixed(1) + '%)');
+  if(data.valuation.pe>data.valuation.industryPe*1.2) risks.push('Trading above industry PE — valuation risk');
+  if(!strengths.length) strengths.push('No standout strengths in current dataset');
+  if(!risks.length) risks.push('No material red flags identified in current dataset');
+  const uniq = arr => [...new Set(arr)].slice(0,6);
+
+  let conclusion, horizon;
+  if(r.total>=90){ conclusion='Strong fundamentals, healthy institutional accumulation and supportive technicals align — a high-conviction candidate for fresh accumulation.'; horizon='Long Term'; }
+  else if(r.total>=80){ conclusion='Fundamentally sound with a few soft spots; consider accumulating on dips rather than chasing strength.'; horizon='Medium Term'; }
+  else if(r.total>=70){ conclusion='Mixed signals across pillars — worth tracking on the watchlist for a clearer trigger before committing capital.'; horizon='Short to Medium Term'; }
+  else { conclusion='Multiple weak pillars suggest limited near-term margin of safety; better opportunities likely exist elsewhere in the universe.'; horizon='Avoid for now'; }
+
+  document.getElementById('recommendationRoot').innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-md-3"><div class="reco-card"><h6 style="color:var(--green);"><i class="bi bi-plus-circle"></i> Strengths</h6><ul>${uniq(strengths).map(s=>`<li>${s}</li>`).join('')}</ul></div></div>
+      <div class="col-md-3"><div class="reco-card"><h6 style="color:var(--red);"><i class="bi bi-dash-circle"></i> Weaknesses</h6><ul>${uniq(weaknesses).length?uniq(weaknesses).map(s=>`<li>${s}</li>`).join(''):'<li>None flagged</li>'}</ul></div></div>
+      <div class="col-md-3"><div class="reco-card"><h6 style="color:var(--blue);"><i class="bi bi-lightbulb"></i> Opportunities</h6><ul>${uniq(opportunities).map(s=>`<li>${s}</li>`).join('')}</ul></div></div>
+      <div class="col-md-3"><div class="reco-card"><h6 style="color:var(--amber);"><i class="bi bi-exclamation-triangle"></i> Risks</h6><ul>${uniq(risks).map(s=>`<li>${s}</li>`).join('')}</ul></div></div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-head"><h5><i class="bi bi-flag"></i> Final Conclusion</h5></div>
+      <p style="font-size:13.5px; color:var(--text);">${conclusion}</p>
+      <div class="d-flex flex-wrap gap-4 mt-3">
+        <div><div class="kpi-label">Target Outlook</div><span class="rating-badge ${r.badgeClass}">${r.rating}</span></div>
+        <div><div class="kpi-label">Suggested Investment Horizon</div><div class="kpi-value" style="font-size:16px;">${horizon}</div></div>
+      </div>
+      <p style="font-size:11px; color:var(--text-faint); margin-top:14px; margin-bottom:0;">
+        Generated automatically from the scoring engine above. This is not personalised investment advice — please validate with your own research or a licensed advisor.
+      </p>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 16. RENDER — FULL CHART PACK
+ * ---------------------------------------------------------------------- */
+function renderCharts(data){
+  document.getElementById('chartsRoot').innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>1. Price Chart</h5></div><div class="chart-box"><canvas id="chPrice"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>2. Volume Chart</h5></div><div class="chart-box"><canvas id="chVolume"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>3. FII Trend</h5></div><div class="chart-box"><canvas id="chFii"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>4. DII Trend</h5></div><div class="chart-box"><canvas id="chDii"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>5. Revenue Growth (5Y)</h5></div><div class="chart-box"><canvas id="chRevenue"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>6. Profit Growth (5Y)</h5></div><div class="chart-box"><canvas id="chProfit"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>7. Quarterly Results</h5></div><div class="chart-box"><canvas id="chQuarterly"></canvas></div></div></div>
+      <div class="col-lg-6"><div class="card-panel"><div class="panel-head"><h5>8. Shareholding Pattern</h5></div><div class="chart-box"><canvas id="chShareholding"></canvas></div></div></div>
+    </div>`;
+
+  destroyChart('chPrice');
+  charts.chPrice = new Chart(document.getElementById('chPrice').getContext('2d'), {
+    type:'line', data:{ labels:data.priceHistory.map((_,i)=>i+1), datasets:[{data:data.priceHistory, borderColor:'#22C55E', backgroundColor:'rgba(34,197,94,.1)', fill:true, tension:.3, pointRadius:0, borderWidth:2}]},
+    options: chartBaseOptions(true)
+  });
+
+  destroyChart('chVolume');
+  charts.chVolume = new Chart(document.getElementById('chVolume').getContext('2d'), {
+    type:'bar', data:{ labels:data.volHistory.map((_,i)=>i+1), datasets:[{data:data.volHistory, backgroundColor:'rgba(76,141,255,.6)'}]},
+    options: chartBaseOptions(true)
+  });
+
+  destroyChart('chFii');
+  charts.chFii = new Chart(document.getElementById('chFii').getContext('2d'), {
+    type:'line', data:{ labels:['Q-3','Q-2','Q-1','Current'], datasets:[{data:[data.institutional.fiiPrev-1, data.institutional.fiiPrev-0.4, data.institutional.fiiPrev, data.institutional.fiiCurr], borderColor:'#4C8DFF', backgroundColor:'rgba(76,141,255,.15)', fill:true, tension:.35}]},
+    options: chartBaseOptions(false)
+  });
+
+  destroyChart('chDii');
+  charts.chDii = new Chart(document.getElementById('chDii').getContext('2d'), {
+    type:'line', data:{ labels:['Q-3','Q-2','Q-1','Current'], datasets:[{data:[data.institutional.diiPrev-0.8, data.institutional.diiPrev-0.3, data.institutional.diiPrev, data.institutional.diiCurr], borderColor:'#22C55E', backgroundColor:'rgba(34,197,94,.15)', fill:true, tension:.35}]},
+    options: chartBaseOptions(false)
+  });
+
+  destroyChart('chRevenue');
+  charts.chRevenue = new Chart(document.getElementById('chRevenue').getContext('2d'), {
+    type:'bar', data:{ labels:['Y-4','Y-3','Y-2','Y-1','Latest'], datasets:[{data:data.revenue5Y, backgroundColor:'rgba(76,141,255,.7)', borderRadius:5}]},
+    options: chartBaseOptions(false)
+  });
+
+  destroyChart('chProfit');
+  charts.chProfit = new Chart(document.getElementById('chProfit').getContext('2d'), {
+    type:'bar', data:{ labels:['Y-4','Y-3','Y-2','Y-1','Latest'], datasets:[{data:data.profit5Y, backgroundColor:'rgba(34,197,94,.75)', borderRadius:5}]},
+    options: chartBaseOptions(false)
+  });
+
+  destroyChart('chQuarterly');
+  charts.chQuarterly = new Chart(document.getElementById('chQuarterly').getContext('2d'), {
+    type:'bar', data:{ labels:data.quarters, datasets:[
+      {label:'Revenue', data:data.quarterlyRevenue, backgroundColor:'rgba(76,141,255,.7)', borderRadius:5},
+      {label:'Profit', data:data.quarterlyProfit, backgroundColor:'rgba(34,197,94,.75)', borderRadius:5},
+    ]}, options: chartBaseOptions(false,true)
+  });
+
+  destroyChart('chShareholding');
+  charts.chShareholding = new Chart(document.getElementById('chShareholding').getContext('2d'), {
+    type:'doughnut', data:{ labels:['Promoter','FII','DII','Public'], datasets:[{data:[data.shareholding.promoter,data.shareholding.fii,data.shareholding.dii,data.shareholding.public], backgroundColor:['#D4A72C','#4C8DFF','#22C55E','#5C6480'], borderWidth:0}]},
+    options:{ plugins:{legend:{position:'bottom', labels:{color:getThemeTextColor(), boxWidth:10, font:{size:11}}}}, cutout:'60%' }
+  });
+}
+
+function chartBaseOptions(hideX=false, showLegend=false){
+  const grid = getComputedStyle(document.documentElement).getPropertyValue('--border').trim();
+  const txt = getThemeTextColor();
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ display:showLegend, labels:{color:txt, boxWidth:10, font:{size:11}} } },
+    scales:{
+      x:{ display:!hideX, ticks:{color:txt, font:{size:10}}, grid:{color:grid, display:false} },
+      y:{ ticks:{color:txt, font:{size:10}}, grid:{color:grid} }
+    }
+  };
+}
+function getThemeTextColor(){ return getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim() || '#8A93AD'; }
+function destroyChart(key){ if(charts[key]){ charts[key].destroy(); delete charts[key]; } }
+
+/* ---------------------------------------------------------------------- *
+ * 17. SCREENER
+ * ---------------------------------------------------------------------- */
+function buildScreenerFilters(){
+  const fields = [
+    {id:'minRoe', label:'Min ROE %', type:'number', ph:'e.g. 15'},
+    {id:'minRoce', label:'Min ROCE %', type:'number', ph:'e.g. 18'},
+    {id:'maxDe', label:'Max Debt/Equity', type:'number', ph:'e.g. 0.5'},
+    {id:'minSalesGrowth', label:'Min Sales Growth 3Y %', type:'number', ph:'e.g. 12'},
+    {id:'minProfitGrowth', label:'Min Profit Growth 3Y %', type:'number', ph:'e.g. 15'},
+    {id:'maxPe', label:'Max PE Ratio', type:'number', ph:'e.g. 30'},
+    {id:'maxPeg', label:'Max PEG Ratio', type:'number', ph:'e.g. 1.5'},
+    {id:'minMcap', label:'Min Market Cap (₹Cr)', type:'number', ph:'e.g. 50000'},
+  ];
+  const checks = [
+    {id:'fiiIncreasing', label:'FII Increasing'},
+    {id:'diiIncreasing', label:'DII Increasing'},
+    {id:'volumeBreakout', label:'Volume Breakout'},
+    {id:'near52wHigh', label:'Near 52 Week High'},
+  ];
+  let html = fields.map(f=>`
+    <div class="col-md-3 col-6 filter-field"><label>${f.label}</label>
+      <input type="${f.type}" class="form-control form-control-sm" id="f_${f.id}" placeholder="${f.ph}"></div>`).join('');
+  html += `<div class="col-12"><div class="d-flex flex-wrap gap-3 mt-2">` +
+    checks.map(c=>`<div class="form-check filter-field"><input class="form-check-input" type="checkbox" id="f_${c.id}"><label class="form-check-label" for="f_${c.id}">${c.label}</label></div>`).join('') +
+    `</div></div>`;
+  document.getElementById('screenerFilters').innerHTML = html;
+  document.getElementById('screenerRunBtn').addEventListener('click', renderScreener);
+  document.getElementById('screenerResetBtn').addEventListener('click', ()=>{
+    fields.forEach(f=>document.getElementById('f_'+f.id).value='');
+    checks.forEach(c=>document.getElementById('f_'+c.id).checked=false);
+    renderScreener();
+  });
+}
+
+function renderScreener(){
+  const g = id => document.getElementById('f_'+id);
+  const num = id => { const v = g(id) ? g(id).value : ''; return v===''?null:Number(v); };
+  const chk = id => g(id) ? g(id).checked : false;
+
+  const minRoe=num('minRoe'), minRoce=num('minRoce'), maxDe=num('maxDe'), minSalesGrowth=num('minSalesGrowth'),
+    minProfitGrowth=num('minProfitGrowth'), maxPe=num('maxPe'), maxPeg=num('maxPeg'), minMcap=num('minMcap'),
+    fiiIncreasing=chk('fiiIncreasing'), diiIncreasing=chk('diiIncreasing'), volumeBreakout=chk('volumeBreakout'), near52wHigh=chk('near52wHigh');
+
+  const rows = STOCK_UNIVERSE.map(meta=>{
+    const d = generateStockData(meta);
+    const r = totalRating(d);
+    return {meta,d,r};
+  }).filter(({meta,d})=>{
+    if(minRoe!==null && d.fundamentals.roe<minRoe) return false;
+    if(minRoce!==null && d.fundamentals.roce<minRoce) return false;
+    if(maxDe!==null && d.fundamentals.debtEquity>maxDe) return false;
+    if(minSalesGrowth!==null && d.fundamentals.salesGrowth3Y<minSalesGrowth) return false;
+    if(minProfitGrowth!==null && d.fundamentals.profitGrowth3Y<minProfitGrowth) return false;
+    if(maxPe!==null && d.valuation.pe>maxPe) return false;
+    if(maxPeg!==null && d.valuation.peg>maxPeg) return false;
+    if(minMcap!==null && meta.mcapCr<minMcap) return false;
+    if(fiiIncreasing && d.institutional.fiiChange<=0) return false;
+    if(diiIncreasing && d.institutional.diiChange<=0) return false;
+    if(volumeBreakout && d.technical.currVolume<=d.technical.avgVolume*1.3) return false;
+    if(near52wHigh && d.cmp<=d.high52*0.93) return false;
+    return true;
+  }).sort((a,b)=>b.r.total-a.r.total);
+
+  document.getElementById('screenerCount').textContent = rows.length+' results';
+  const table = document.getElementById('screenerTable');
+  table.innerHTML = `
+    <thead><tr><th class="txt">Symbol</th><th class="txt">Sector</th><th>CMP</th><th>ROE</th><th>ROCE</th><th>D/E</th><th>PE</th><th>AI Score</th><th class="txt">Rating</th><th></th></tr></thead>
+    <tbody>${rows.map(({meta,d,r})=>`
+      <tr>
+        <td class="txt fw-semibold">${meta.symbol}</td>
+        <td class="txt" style="color:var(--text-muted);">${meta.sector}</td>
+        <td>${fmtINR(d.cmp)}</td>
+        <td>${d.fundamentals.roe.toFixed(1)}%</td>
+        <td>${d.fundamentals.roce.toFixed(1)}%</td>
+        <td>${d.fundamentals.debtEquity.toFixed(2)}</td>
+        <td>${d.valuation.pe.toFixed(1)}</td>
+        <td><span class="score-pill ${scoreColorClass(r.total,100)}">${r.total}</span></td>
+        <td class="txt">${r.rating}</td>
+        <td><button class="btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="analyzeSymbol('${meta.symbol}')">View</button></td>
+      </tr>`).join('') || `<tr><td colspan="10" class="txt text-center text-muted py-4">No stocks match these filters.</td></tr>`}
+    </tbody>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 18. COMPARE
+ * ---------------------------------------------------------------------- */
+function buildCompareSelect(){
+  const sel = document.getElementById('compareSelect');
+  sel.innerHTML = STOCK_UNIVERSE.map(s=>`<option value="${s.symbol}">${s.symbol} — ${s.name}</option>`).join('');
+  document.getElementById('compareAddBtn').addEventListener('click', ()=>{
+    const sym = sel.value;
+    if(compareList.length>=4){ alert('You can compare up to 4 stocks at a time.'); return; }
+    if(!compareList.includes(sym)) compareList.push(sym);
+    renderCompare();
+  });
+  document.getElementById('compareClearBtn').addEventListener('click', ()=>{ compareList=[]; renderCompare(); });
+  renderCompare();
+}
+function renderCompare(){
+  const table = document.getElementById('compareTable');
+  if(!compareList.length){
+    table.innerHTML = `<tbody><tr><td class="txt text-center text-muted py-4">Add symbols above to compare.</td></tr></tbody>`;
+    return;
+  }
+  const rows = compareList.map(sym=>{
+    const meta = STOCK_UNIVERSE.find(s=>s.symbol===sym);
+    const d = generateStockData(meta);
+    const r = totalRating(d);
+    return {meta,d,r};
+  });
+  const metricDefs = [
+    ['CMP', o=>fmtINR(o.d.cmp)],
+    ['Market Cap', o=>fmtCr(o.meta.mcapCr)],
+    ['PE Ratio', o=>o.d.valuation.pe.toFixed(1)],
+    ['ROE', o=>o.d.fundamentals.roe.toFixed(1)+'%'],
+    ['ROCE', o=>o.d.fundamentals.roce.toFixed(1)+'%'],
+    ['Debt/Equity', o=>o.d.fundamentals.debtEquity.toFixed(2)],
+    ['Sales Growth 3Y', o=>pct(o.d.fundamentals.salesGrowth3Y)],
+    ['Profit Growth 3Y', o=>pct(o.d.fundamentals.profitGrowth3Y)],
+    ['FII Holding', o=>o.d.institutional.fiiCurr.toFixed(1)+'%'],
+    ['DII Holding', o=>o.d.institutional.diiCurr.toFixed(1)+'%'],
+    ['RSI', o=>o.d.technical.rsi.toFixed(1)],
+    ['AI Score', o=>`<span class="score-pill ${scoreColorClass(o.r.total,100)}">${o.r.total}</span>`],
+    ['Rating', o=>o.r.rating],
+  ];
+  table.innerHTML = `
+    <thead><tr><th class="txt">Metric</th>${rows.map(o=>`<th class="txt">${o.meta.symbol} <i class="bi bi-x-circle" style="cursor:pointer; color:var(--text-faint);" onclick="removeCompare('${o.meta.symbol}')"></i></th>`).join('')}</tr></thead>
+    <tbody>${metricDefs.map(([label,fn])=>`<tr><td class="txt" style="color:var(--text-muted);">${label}</td>${rows.map(o=>`<td>${fn(o)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+function removeCompare(sym){ compareList = compareList.filter(s=>s!==sym); renderCompare(); }
+
+/* ---------------------------------------------------------------------- *
+ * 19. WATCHLIST
+ * ---------------------------------------------------------------------- */
+function toggleWatchlist(symbol){
+  if(watchlist.includes(symbol)) watchlist = watchlist.filter(s=>s!==symbol);
+  else watchlist.push(symbol);
+  saveWatchlist();
+  renderWatchlist();
+  const star = document.getElementById('ovStar');
+  if(star) star.classList.toggle('active', watchlist.includes(symbol));
+}
+function renderWatchlist(){
+  const table = document.getElementById('watchlistTable');
+  if(!watchlist.length){
+    table.innerHTML = `<tbody><tr><td class="txt text-center text-muted py-4">No stocks saved yet. Click the star icon on any stock&rsquo;s Overview page to add it here.</td></tr></tbody>`;
+    return;
+  }
+  const rows = watchlist.map(sym=>{
+    const meta = STOCK_UNIVERSE.find(s=>s.symbol===sym);
+    if(!meta) return null;
+    const d = generateStockData(meta);
+    const r = totalRating(d);
+    return {meta,d,r};
+  }).filter(Boolean);
+  table.innerHTML = `
+    <thead><tr><th class="txt">Symbol</th><th class="txt">Company</th><th>CMP</th><th>Day Chg</th><th>AI Score</th><th class="txt">Rating</th><th class="txt">Price Alert</th><th></th></tr></thead>
+    <tbody>${rows.map(({meta,d,r})=>`
+      <tr>
+        <td class="txt fw-semibold">${meta.symbol}</td>
+        <td class="txt" style="color:var(--text-muted);">${meta.name}</td>
+        <td>${fmtINR(d.cmp)}</td>
+        <td class="${d.dayChange>=0?'up':'down'}">${pct(d.dayChange)}</td>
+        <td><span class="score-pill ${scoreColorClass(r.total,100)}">${r.total}</span></td>
+        <td class="txt">${r.rating}</td>
+        <td class="txt" style="color:var(--text-faint);"><i class="bi bi-bell"></i> Not set</td>
+        <td>
+          <button class="btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="analyzeSymbol('${meta.symbol}')">View</button>
+          <button class="btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="toggleWatchlist('${meta.symbol}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`).join('')}</tbody>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * 20. TOP OPPORTUNITIES
+ * ---------------------------------------------------------------------- */
+function renderOpportunities(){
+  const all = STOCK_UNIVERSE.map(meta=>{
+    const d = generateStockData(meta);
+    const r = totalRating(d);
+    return {meta,d,r};
+  });
+  const top = (arr,n=5) => arr.slice(0,n);
+  const byFundamental = top([...all].sort((a,b)=>b.r.f.score-a.r.f.score));
+  const byGrowth = top([...all].sort((a,b)=>b.r.g.score-a.r.g.score));
+  const byMomentum = top([...all].sort((a,b)=>b.r.t.score-a.r.t.score));
+  const byFii = top([...all].sort((a,b)=>b.d.institutional.fiiChange-a.d.institutional.fiiChange));
+  const byDii = top([...all].sort((a,b)=>b.d.institutional.diiChange-a.d.institutional.diiChange));
+  const byBreakout = top([...all].filter(o=>o.d.technical.currVolume>o.d.technical.avgVolume).sort((a,b)=>(b.d.technical.currVolume/b.d.technical.avgVolume)-(a.d.technical.currVolume/a.d.technical.avgVolume)));
+
+  const panel = (title, icon, list, valueFn) => `
+    <div class="col-lg-4 col-md-6">
+      <div class="card-panel h-100">
+        <div class="panel-head"><h5><i class="bi bi-${icon}"></i> ${title}</h5></div>
+        ${list.map((o,i)=>`
+          <div class="metric-row">
+            <span class="metric-name"><span style="color:var(--text-faint); margin-right:6px;">${i+1}</span><b style="color:var(--text);">${o.meta.symbol}</b></span>
+            <span class="metric-val">${valueFn(o)}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  document.getElementById('opportunitiesRoot').innerHTML =
+    panel('Top Fundamental Stocks','bar-chart-line', byFundamental, o=>o.r.f.score+'/40') +
+    panel('Top Growth Stocks','rocket-takeoff', byGrowth, o=>o.r.g.score+'/5') +
+    panel('Top Momentum Stocks','graph-up-arrow', byMomentum, o=>o.r.t.score+'/20') +
+    panel('Top FII Buying Stocks','bank', byFii, o=>pct(o.d.institutional.fiiChange)) +
+    panel('Top DII Buying Stocks','building', byDii, o=>pct(o.d.institutional.diiChange)) +
+    panel('Top Breakout Stocks','lightning-charge', byBreakout, o=>(o.d.technical.currVolume/o.d.technical.avgVolume).toFixed(2)+'x avg vol');
+}
+
+/* ---------------------------------------------------------------------- *
+ * 21. API CONFIGURATION
+ * ---------------------------------------------------------------------- */
+const API_PROVIDERS = [
+  {id:'yahooFinance', name:'Yahoo Finance', icon:'bi-currency-exchange', hint:'No key required for many endpoints; optional key for premium tier'},
+  {id:'alphaVantage', name:'Alpha Vantage', icon:'bi-graph-up', hint:'Free tier available at alphavantage.co'},
+  {id:'fmp', name:'Financial Modeling Prep', icon:'bi-file-earmark-bar-graph', hint:'financialmodelingprep.com'},
+  {id:'twelveData', name:'Twelve Data', icon:'bi-clock-history', hint:'twelvedata.com'},
+  {id:'nseIndia', name:'NSE India', icon:'bi-bank2', hint:'Unofficial endpoints — use responsibly & respect rate limits'},
+  {id:'bseIndia', name:'BSE India', icon:'bi-building', hint:'Unofficial endpoints — use responsibly & respect rate limits'},
+];
+function buildApiConfigForm(){
+  const cfg = getApiConfig();
+  document.getElementById('apiConfigRoot').innerHTML = API_PROVIDERS.map(p=>`
+    <div class="api-row">
+      <div class="api-logo"><i class="bi ${p.icon}"></i></div>
+      <div style="flex:1;">
+        <div class="fw-semibold" style="font-size:13.5px;">${p.name}</div>
+        <div style="font-size:11px; color:var(--text-faint);">${p.hint}</div>
+      </div>
+      <input type="password" class="form-control form-control-sm" style="max-width:280px; background:var(--card-2); border-color:var(--border); color:var(--text);"
+        id="api_${p.id}" placeholder="Paste API key" value="${cfg[p.id] || ''}">
+      <span class="api-status ${cfg[p.id]?'score-green':'score-red'}" id="api_status_${p.id}">${cfg[p.id]?'Configured':'Not set'}</span>
+    </div>`).join('');
+  document.getElementById('apiSaveBtn').addEventListener('click', ()=>{
+    const newCfg = {};
+    API_PROVIDERS.forEach(p=>{
+      const v = document.getElementById('api_'+p.id).value.trim();
+      if(v) newCfg[p.id]=v;
+      document.getElementById('api_status_'+p.id).textContent = v ? 'Configured' : 'Not set';
+      document.getElementById('api_status_'+p.id).className = 'api-status ' + (v?'score-green':'score-red');
+    });
+    setApiConfig(newCfg);
+    const msg = document.getElementById('apiSaveMsg');
+    msg.textContent = 'Saved to this browser at ' + new Date().toLocaleTimeString('en-IN');
+    setTimeout(()=>msg.textContent='', 3500);
+  });
+}
+
+/* ---------------------------------------------------------------------- *
+ * 22. HEADER ACTIONS — refresh / theme / exports
+ * ---------------------------------------------------------------------- */
+function bindHeaderActions(){
+  document.getElementById('refreshBtn').addEventListener('click', ()=>{
+    if(!currentSymbol){ renderScreener(); renderOpportunities(); return; }
+    refreshStockData(currentSymbol);
+    analyzeSymbol(currentSymbol);
+  });
+  document.getElementById('printBtn').addEventListener('click', ()=>window.print());
+  document.getElementById('pdfBtn').addEventListener('click', ()=>window.print());
+  document.getElementById('excelBtn').addEventListener('click', exportExcel);
+  document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+}
+
+function applySavedTheme(){
+  const saved = safeLocalGet('aavesh_theme', 'dark');
+  setTheme(saved);
+}
+function toggleTheme(){
+  const curr = document.documentElement.getAttribute('data-theme');
+  setTheme(curr==='dark' ? 'light' : 'dark');
+}
+function setTheme(mode){
+  document.documentElement.setAttribute('data-theme', mode);
+  document.getElementById('themeToggle').innerHTML = `<i class="bi bi-${mode==='dark'?'sun':'moon-stars'}"></i>`;
+  safeLocalSet('aavesh_theme', mode);
+  // repaint charts with new axis colors
+  if(currentSymbol){
+    const meta = STOCK_UNIVERSE.find(s=>s.symbol===currentSymbol);
+    setTimeout(()=>renderAll(generateStockData(meta)), 60);
+  }
+}
+
+function exportExcel(){
+  if(!currentSymbol){ alert('Analyze a stock first to export its report.'); return; }
+  const meta = STOCK_UNIVERSE.find(s=>s.symbol===currentSymbol);
+  const d = generateStockData(meta);
+  const r = totalRating(d);
+  const wb = XLSX.utils.book_new();
+
+  const overview = [
+    ['Company', d.meta.name], ['Symbol', d.meta.symbol], ['Sector', d.meta.sector], ['Industry', d.meta.industry],
+    ['CMP', d.cmp], ['Day Change %', d.dayChange], ['Market Cap (Cr)', d.meta.mcapCr], ['52W High', d.high52], ['52W Low', d.low52],
+    ['AI Score', r.total], ['Rating', r.rating],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Overview');
+
+  const fund = Object.entries(d.fundamentals).map(([k,v])=>[k, typeof v==='number'?Number(v.toFixed(2)):v]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Metric','Value'], ...fund]), 'Fundamental');
+
+  const inst = [['FII Current',d.institutional.fiiCurr],['FII Previous',d.institutional.fiiPrev],['DII Current',d.institutional.diiCurr],
+    ['DII Previous',d.institutional.diiPrev],['MF Current',d.institutional.mfCurr],['Insurance Current',d.institutional.insCurr]];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Metric','Value'], ...inst]), 'Institutional');
+
+  const tech = Object.entries(d.technical).map(([k,v])=>[k, typeof v==='number'?Number(v.toFixed(2)):v]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Metric','Value'], ...tech]), 'Technical');
+
+  const screenerRows = STOCK_UNIVERSE.map(m=>{
+    const dd = generateStockData(m); const rr2 = totalRating(dd);
+    return [m.symbol, m.sector, dd.cmp, dd.fundamentals.roe, dd.fundamentals.roce, dd.fundamentals.debtEquity, dd.valuation.pe, rr2.total, rr2.rating];
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Symbol','Sector','CMP','ROE','ROCE','D/E','PE','AI Score','Rating'], ...screenerRows]), 'Screener Universe');
+
+  XLSX.writeFile(wb, `${d.meta.symbol}_Aavesh_AI_Report.xlsx`);
+}
+</script>
+</body>
+</html>
